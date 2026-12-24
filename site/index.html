@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f9f8f3"><meta name="description" content="Record short Tedim Chin sentences and help build an open Zomi speech dataset. Contribute from a phone or laptop.">
+<title>Zomi Open Speech</title>
+<link rel="icon" href="/static/mark.svg"><link rel="stylesheet" href="/static/base.css">
+<script defer src="/static/common.js"></script><script defer src="/static/recorder.js"></script><script defer src="/static/app.js"></script>
+</head>
+<body>
+<header><div class="top wrap">
+<a href="#record" class="brand"><img src="/static/mark.svg" alt="" width="40" height="40">Zomi Open Speech</a>
+<nav><a href="#record" data-nav="record"><i data-icon="mic"></i><span data-t="record">Record</span></a><a href="#words" data-nav="words"><i data-icon="book"></i><span data-t="words">Word list</span></a><a href="#mine" data-nav="mine"><i data-icon="user"></i><span data-t="mine">My voice</span></a></nav>
+<div class="extras"><button class="line small" id="language"><i data-icon="globe"></i><span lang="my">မြန်မာ</span></button><button class="iconbtn" id="help" aria-label="Help"><i data-icon="help"></i></button></div>
+</div></header>
+<main class="wrap">
+<noscript>Please allow JavaScript for microphone recording.</noscript>
+<div id="note" class="note" role="status" hidden></div>
+<section id="record" class="view">
+<div class="intro">
+<div><h1 data-t="title">Lend your voice</h1><p data-t="subtitle">Read the sentence aloud in Tedim, at your natural pace.</p></div>
+<div class="session"><div class="spread"><span data-t="session">This session</span><b id="score">0 / 5</b></div><div id="steps" aria-hidden="true"></div></div>
+</div>
+<div class="canvas card">
+<div class="landscape" id="scene">
+<div class="corners"><button id="topic" class="translucent small" aria-label="Topic"><i data-icon="layers"></i><span id="topicText"></span><i data-icon="down"></i></button>
+<button id="flag" class="translucent small" aria-label="Report sentence"><i data-icon="flag"></i><span data-t="report">Report</span></button></div>
+<div class="reading" aria-live="polite">
+<div class="eyebrow" id="variety">TEDIM CHIN <span>•</span> ZOMI</div>
+<h2 id="phrase" lang="ctd">…</h2>
+<div id="target"><span data-t="focus">Focus word</span><b id="focus" lang="ctd"></b></div>
+<button id="allTopics" class="line small" data-t="browse" hidden>Browse words</button>
+</div>
+</div>
+<div id="deck">
+<div class="controlrow">
+<button id="tips" class="ghost"><i data-icon="bulb"></i><span data-t="tips">Recording tips</span></button>
+<button id="capture" class="capture" disabled aria-label="Record"><i data-icon="mic"></i></button>
+<button id="skip" class="ghost"><span data-t="skip">Skip</span><i data-icon="skip"></i></button>
+</div>
+<div class="center"><div id="micLabel" aria-live="polite"></div><div id="meter" hidden><canvas id="bars" width="440" height="60" aria-hidden="true"></canvas><output id="clock">0:00</output></div>
+<div id="preview" hidden>
+<audio controls playsinline id="take" preload="metadata"></audio>
+<p id="choice" class="muted" hidden></p><button class="link" id="changeConsent" hidden data-t="reset"></button><div class="buttons"><button class="line" id="again"><i data-icon="restart"></i><span data-t="again">Retake</span></button><button class="primary" id="send"><span data-t="send">Submit clip</span><i data-icon="arrow"></i></button></div>
+</div>
+<p id="hint" class="muted"></p></div>
+</div></div>
+<div class="under"><div><i data-icon="shield"></i><span data-t="privacy">Audio stays on your device until you submit it.</span></div><button class="link" id="policy" data-t="use">How we use your voice</button></div>
+<div class="statuscard"><div><h2 data-t="goal">Community goal</h2><p id="goalCopy"></p></div><div class="goalbar"><div class="spread"><b id="communityNumber">—</b><span id="communityPercent"></span></div><progress id="progress" value="0" max="1"></progress></div><a class="link" href="#words"><span data-t="view">View word list</span><i data-icon="arrow"></i></a></div>
+</section>
+<section id="words" class="view" hidden>
+<div class="intro"><div><h1 data-t="words">Word list</h1><p data-t="wordIntro"></p></div><button class="primary" id="auto"><i data-icon="mic"></i><span data-t="auto"></span></button></div>
+<div id="breakdown" class="counters"></div>
+<div class="filters"><label class="search"><i data-icon="search"></i><input id="query" type="search" aria-label="Search words"></label><select id="category" aria-label="Topic"></select><select id="available" aria-label="Availability"></select></div>
+<div id="catalog" class="catalog"></div>
+</section>
+<section id="mine" class="view" hidden>
+<div class="intro"><div><h1 data-t="mine">My voice</h1><p id="person"></p></div>
+<div class="buttons"><button class="line small" id="restore" data-t="restore"></button><button class="primary small" id="identity" data-t="code"></button></div></div>
+<div id="profile" class="counters"></div><p class="explanation" data-t="mineIntro"></p><div id="history"></div>
+<button class="link caution" id="forget" data-t="signout"></button>
+</section>
+</main>
+<footer class="wrap spread"><span>© Zomi Open Speech</span><div><button class="link" id="about" data-t="about">About</button><a class="link" href="/team" data-t="team">Review team</a></div></footer>
+<dialog id="modal"><div class="spread"><h2 id="dialogTitle"></h2><button id="close" class="iconbtn" aria-label="Close"><i data-icon="close"></i></button></div><div id="dialogBody"></div></dialog>
+</body></html>

@@ -1,26 +1,45 @@
-# Zomi-Open-Speech
+# Zomi Open Speech
 
-## Tedim Voice Studio v0.1
+**A community voice collection for Tedim Chin (Tiddim, Zomi · `ctd`).** Open a link on a phone or computer, read one sentence and listen before sending. No app installation, email address or existing project knowledge needed.
 
-တီတိန် ဇိုမီး (Tedim / Tiddim Chin, ctd) အသံသွင်း၊ စာပြန်စစ်ပြီး STT နဲ့ TTS အတွက် ဒေတာထုတ်ပေးတဲ့ ကိုယ်ပိုင်စက်သုံး အက်ပ်ပါ။
+တီတိန် ဇိုမီးစကားသံ မှတ်တမ်းတင်ဖို့ စေတနာ့ဝန်ထမ်းအဖြစ် ပါဝင်နိုင်ပါတယ်။ ဖုန်းမှာ လင့်ခ်ဖွင့်ပြီး စာကြောင်းတစ်ကြောင်း ဖတ်ပေးရုံပါ။
 
-**[မြန်မာလို တပ်ဆင်နည်း၊ သုံးနည်းနဲ့ GPU လေ့ကျင့်နည်း အပြည့်အစုံ](Tedim-Voice-Guide-MM.md)**
+**[မြန်မာလမ်းညွှန်](GUIDE-MM.md)** · [Volunteer and editor guide](CONTRIBUTING.md) · [Data and consent](DATA.md) · [VM deployment](DEPLOY.md) · [Word plan](prompts.csv)
 
-[Source code နဲ့ လမ်းညွှန်ကို ZIP အဖြစ် ဒေါင်းလုဒ်လုပ်ရန်](https://github.com/dalsuum/Zomi-Open-Speech/archive/refs/heads/main.zip)
+![Illustrated mountain village at sunset](site/hills.svg)
 
-1. Windows 11 မှာ Python 3.12 နဲ့ FFmpeg ထည့်ပါ။
-2. ZIP ဖြည်ပြီး `Start-Windows.cmd` ကို နှစ်ချက်နှိပ်ပါ။ ပထမဆုံးတစ်ကြိမ်မှာ အင်တာနက်လိုပါတယ်။
-3. [Studio ကိုဖွင့်ပါ](http://127.0.0.1:8765)။ မိမိပိုင် အသံအတိုတစ်ခုနဲ့ စမ်းပါ။ အသံနဲ့ စာသားကို စစ်ပါ။
-4. အများသုံးခွင့် အပြည့်ရပြီး အတည်ပြုထားတဲ့ဖိုင်တွေအတွက်သာ STT သို့မဟုတ် TTS ZIP ထုတ်ပါ။
-5. GPU၊ RunPod နဲ့ Hugging Face သုံးပုံကို လမ်းညွှန်ရဲ့ အပိုင်း ၅ မှ ၁၀ မှာ ကြည့်ပါ။
+## Join in
 
-ဒေတာကို ပုံမှန်အားဖြင့် Windows user ဖိုလ်ဒါအောက်က `TedimVoiceData` မှာ သိမ်းပါတယ်။ အက်ပ်ကို အင်တာနက်ပေါ် တိုက်ရိုက် ဖွင့်မထားပါနဲ့။ Cloud ချိတ်ဆက်မှု မသတ်မှတ်ထားရင် အသံဖိုင်တွေ ဒီစက်ပေါ်မှာပဲ ရှိပါမယ်။ အသံနမူနာ၊ model weights နဲ့ API key တွေ မပါပါ။
+- **Speakers** can read at their own pace, skip a prompt, report an issue, retake or withdraw. Use **My voice** to save a private recovery code. One profile should represent one speaker.
+- **Tedim speakers and teachers** can check [the starter sentences](prompts.csv) or propose independent, openly licensed additions. Correct the sentence before gathering more voices for it.
+- **Reviewers** listen, check the exact text and accept or request a new take. Project-specific TTS training requires a separate opt-in and clean audio.
+- **Hosts** run the recorder on a single HTTPS domain. Share the root URL with volunteers, never a staff key. This repository contains source code and draft prompts. A live volunteer link becomes available after deployment.
 
-## Source folders
+The initial plan has **80 draft target words in 8 themes**, each in context. The starting goal of 5 different profiles per word is 400 accepted readings. This is a collection pilot, not a trained voice model or an exhaustive phonetic inventory. The queue prioritizes words with fewer contributions relative to their goal. Pending clips reserve room. Only human approvals advance the goal.
 
-- `studio.py`, `audio_ops.py`, `web/` — local FastAPI, FFmpeg, SQLite and recording UI
-- `gpu/corpus.py` — offline export validation and Piper manifest
-- `gpu/train_stt.py`, `gpu/train_tts.sh` — experimental training recipes
-- `gpu/recognizer.py`, `gpu/asr_api.py`, `gpu/runpod_worker.py` — trained STT inference adapters
-- `tests/` — CPU and mocked adapter checks
-- `LICENSE` — MIT for this original starter code and documentation
+## Run a local demo
+
+Python 3.12 and FFmpeg on the host, or follow [the Docker instructions](DEPLOY.md) for an internet-facing VM.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+bash start-local.sh
+```
+
+Visit [the recorder](http://127.0.0.1:8000/) on the same machine. [The team portal](http://127.0.0.1:8000/team) uses the temporary key printed in the terminal. A phone connecting to a remote server needs HTTPS. No paid AI API, GPU, external fonts or third-party analytics are needed.
+
+## Develop
+
+```bash
+python -m pip install -r requirements-test.txt
+python -m unittest discover -s tests -v
+node --test tests/*.test.cjs
+```
+
+`site/` contains the English and Burmese browser interface and microphone capture code. `server.py` serves the app and handles profiles, consent, review and export. `prompts.py` validates the CSV vocabulary plan. `audio_io.py` checks short WAVs and prepares clean exports. Tests use silent fixtures and mocked successful signal checks. Always test with real native speakers on target devices before a public drive.
+
+## Sharing
+
+The original software and documentation use the [MIT License](LICENSE). The starter prompt table is offered under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), credited to Zomi Open Speech contributors. A volunteer's recording has separate consent and attribution conditions. Keep recordings, keys, recovery codes, backups and exports out of Git. No recordings or model weights are bundled.

@@ -1,0 +1,11 @@
+*
+!server.py
+!audio_io.py
+!prompts.py
+!prompts.csv
+!site/
+!site/**
+!ops/
+!ops/backup.py
+!requirements.txt
+!Dockerfile

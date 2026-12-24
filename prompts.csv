@@ -1,0 +1,81 @@
+topic,word,text,goal
+greetings,dam,Na dam hiam?,5
+greetings,lungdam,Lungdam mahmah ing.,5
+greetings,min,Na min bang ahi hiam?,5
+greetings,nang,Nang zong na dam hiam?,5
+greetings,phatuam,Na huhna ka ading in phatuam hi.,5
+greetings,huh,Hong huh thei ding na hiam?,5
+greetings,kik,I kimuh kik ding hi.,5
+greetings,nuam,Tuni in na nuam hiam?,5
+greetings,hoih,Na nasep hoih mahmah hi.,5
+greetings,thu,Thu khat kong dong nuam hi.,5
+home,inn,Ka inn a nai hi.,5
+home,nu,Ka nu in an huan hi.,5
+home,pa,Ka pa inn ah om hi.,5
+home,innkuan,Ka innkuan tawh an ka ne hi.,5
+home,naupang,Naupang te a kimawl uh hi.,5
+home,sanggam,Ka sanggam tawh ka pai hi.,5
+home,kongkhak,Kongkhak hon in.,5
+home,om,Inn ah ka om hi.,5
+home,sabuai,Laibu sabuai tungah om hi.,5
+home,puan,Ka puan ka sawp hi.,5
+food,tui,Tui ka dawn nuam hi.,5
+food,an,An na ne khin hiam?,5
+food,buh,Buh ka lei ding hi.,5
+food,ne,Tuni bang i ne ding hiam?,5
+food,chi,Chi tawm khat hong pia in.,5
+food,ngasa,Ngasa na deih hiam?,5
+food,singgah,Singgah ka ne nuam hi.,5
+food,khuai,Khuai a tam hi.,5
+food,dawn,Tui na dawn nuam hiam?,5
+food,gilkial,Ka gilkial mahmah hi.,5
+time,tuni,Tuni bang ni ahi hiam?,5
+time,zingsang,Zingsang in ka tho hi.,5
+time,nitak,Nitak ciangin inn ka ciah hi.,5
+time,zingciang,Zingciang i pai khawm ding hi.,5
+time,zanni,Zanni in guah zu hi.,5
+time,tu,Tu in bang na hih hiam?,5
+time,hun,Hun bangzah na nei hiam?,5
+time,nai,Nai bangzah ahi hiam?,5
+time,kum,Hih kum in sang ka kah hi.,5
+time,zan,Zan in ka ihmu hi.,5
+travel,khua,Na khua koiah om hiam?,5
+travel,lam,Lam khat hong lak in.,5
+travel,pai,Koi ah na pai ding hiam?,5
+travel,ciah,Inn ka ciah ding hi.,5
+travel,mawtaw,Mawtaw tawh ka pai hi.,5
+travel,khuapi,Khuapi sungah ka om hi.,5
+travel,gam,I gam a hoih hi.,5
+travel,kual,Ka inn kiim ka kual hi.,5
+travel,khual,Khual ka zin ding hi.,5
+travel,galkhat,Lui galkhat ah inn khat om hi.,5
+nature,guah,Guah a zu hi.,5
+nature,ni,Ni a sa mahmah hi.,5
+nature,kha,Kha a tang hi.,5
+nature,huih,Huih a nung hi.,5
+nature,mual,Mual tungah ka ding hi.,5
+nature,singkung,Singkung lian khat ka mu hi.,5
+nature,lui,Lui sungah tui a tam hi.,5
+nature,vasa,Vasa te a leng uh hi.,5
+nature,mei,Mei a kuang hi.,5
+nature,lei,Lei a ciim hi.,5
+learning,lai,Lai ka sim hi.,5
+learning,laibu,Hih laibu na sim khin hiam?,5
+learning,sang,Sang ka kah hi.,5
+learning,laimal,Hih laimal bang ahi hiam?,5
+learning,sim,Ka laibu ka sim nuam hi.,5
+learning,gelh,Na min gelh in.,5
+learning,pau,Zopau na pau thei hiam?,5
+learning,zolai,Zolai ka sin hi.,5
+learning,ngai,Ka thu hong ngai in.,5
+learning,gen,Damdam in gen in.,5
+numbers,khat,Laibu khat ka nei hi.,5
+numbers,nih,Inn nih ka mu hi.,5
+numbers,thum,Ni thum ka om ding hi.,5
+numbers,li,Laibu li ka lei hi.,5
+numbers,nga,Mi nga hong pai uh hi.,5
+numbers,guk,Nai guk in ka tho hi.,5
+numbers,sagih,Ni sagih ka ngak hi.,5
+numbers,giat,Nai giat in sang ka kah hi.,5
+numbers,kua,Laibu kua ka sim zo hi.,5
+numbers,sawm,Mi sawm hong pai uh hi.,5

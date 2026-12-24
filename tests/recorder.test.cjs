@@ -1,0 +1,88 @@
+// Unit checks with silent input buffers. No microphone or network traffic.
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const vm=require("node:vm");
+const path=require("node:path");
+const src=file=>fs.readFileSync(path.join(__dirname,"../site",file),"utf8");
+
+function sandbox(){
+  const box={Blob,window:{},setTimeout,clearTimeout,URL,console};
+  vm.runInNewContext(src("recorder.js")+"\nthis.RecordTest=VoiceRecorder",box);
+  return box
+}
+
+test("WAV header is mono, PCM16 and contains only the indicated sample count",async()=>{
+  const {packWav}=sandbox();
+  const b=packWav([new Float32Array(48000),new Float32Array(2048)],48000,48000);
+  const x=Buffer.from(await b.arrayBuffer());
+  assert.equal(b.type,"audio/wav");
+  assert.equal(x.toString("ascii",0,4),"RIFF");
+  assert.equal(x.readUInt32LE(4),x.length-8);
+  assert.equal(x.readUInt16LE(22),1);
+  assert.equal(x.readUInt32LE(24),48000);
+  assert.equal(x.readUInt16LE(34),16);
+  assert.equal(x.readUInt32LE(40),96000)
+});
+test("worklet flushes a partial packet on stop",()=>{
+  const sent=[];
+  let Capture;
+  const ctx={
+    AudioWorkletProcessor:class {constructor(){this.port={postMessage:x=>sent.push(x)}}},
+    registerProcessor:(_,klass)=>{Capture=klass}
+  };
+  vm.runInNewContext(src("capture-worklet.js"),ctx);
+  const worker=new Capture();
+  for(let i=0;i<17;i++)worker.process([[new Float32Array(128)]]);
+  worker.port.onmessage();
+  assert.equal(sent[0].length,2048);
+  assert.equal(sent[1].length,128);
+  assert.equal(sent[2],"end");
+  assert.equal(worker.process([]),false)
+});
+test("14 second capture limit is enforced without relying on a timer",()=>{
+  const {RecordTest}=sandbox();
+  let ended=0;
+  const r=new RecordTest(()=>{},()=>{},(blob,duration)=>{
+    assert.equal(duration,14);assert.equal(blob.size,44+16000*28);ended++
+  },assert.fail);
+  r.rate=16000;
+  r.receive(new Float32Array(16000*15));
+  r.stop();r.finish();
+  assert.equal(ended,1)
+});
+test("an early stop rejects the take and releases the microphone",()=>{
+  const {RecordTest}=sandbox();
+  let stopped=false,error;
+  const r=new RecordTest(()=>{},()=>{},assert.fail,e=>{error=e});
+  r.stream={getTracks:()=>[{stop(){stopped=true}}]};
+  r.rate=44100;
+  r.receive(new Float32Array(40));r.stop();
+  assert.equal(error,"length");assert.equal(stopped,true)
+});
+test("a late permission response cannot revive a cancelled recording",async()=>{
+  const box=sandbox();
+  let give,stopped=false;
+  box.window.isSecureContext=true;
+  box.window.AudioContext=class {async resume(){}async close(){}};
+  box.navigator={mediaDevices:{getUserMedia:()=>new Promise(resolve=>{give=resolve})}};
+  const r=new box.RecordTest(assert.fail,assert.fail,assert.fail,()=>{});
+  const running=r.start();
+  r.cancel("");
+  give({getTracks:()=>[{stop(){stopped=true}}]});
+  await running;assert.equal(stopped,true)
+});
+test("queue gives priority to missing words and excludes this speaker's pending readings",()=>{
+  const code=src("app.js");
+  const core=code.slice(code.indexOf("const done="),code.indexOf("function sessionBar"));
+  const queue=[
+    {id:1,word:"dam",topic:"greetings",goal:5,approved:1,waiting:1},
+    {id:2,word:"inn",topic:"home",goal:5,approved:0,waiting:0},
+    {id:3,word:"tui",topic:"food",goal:5,approved:1,waiting:4}];
+  const box={info:{items:queue,mine:[]},active:null,topic:"all",skipSet:new Set()};
+  vm.runInNewContext(core,box);
+  box.selectNext();assert.equal(box.active.id,2);
+  box.info.mine=[{prompt:2,status:"waiting"}];box.selectNext();assert.equal(box.active.id,1);
+  box.info.mine[0].status="retry";box.selectNext();assert.equal(box.active.id,2);
+  box.topic="food";box.selectNext();assert.equal(box.active,null)
+});

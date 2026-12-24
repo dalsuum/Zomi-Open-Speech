@@ -1,0 +1,48 @@
+name: zomi-open-speech
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    init: true
+    environment:
+      PUBLIC_ORIGIN: https://${DOMAIN:?Set DOMAIN}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:?Set public contact}
+      ADMIN_KEY: ${ADMIN_KEY:?Set an admin key}
+      REVIEW_KEY: ${REVIEW_KEY:-}
+      MAX_AUDIO_MB: ${MAX_AUDIO_MB:-4096}
+    volumes:
+      - speech:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,os; r=urllib.request.Request('http://127.0.0.1:8000/healthz',headers={'Host':os.environ['PUBLIC_ORIGIN'][8:]}); urllib.request.urlopen(r,timeout=3).read()"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks: [backend]
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certs:/data
+      - config:/config
+    networks: [backend, outside]
+networks:
+  backend:
+    internal: true
+  outside: {}
+volumes:
+  speech: {}
+  certs: {}
+  config: {}

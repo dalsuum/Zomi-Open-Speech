@@ -1,0 +1,42 @@
+# How to help
+
+## Read a sentence
+
+1. Open the project's deployed address. Select English or မြန်မာ. If you have contributed from another device, use **My voice → Restore profile** with your private code. A shared device needs a separate profile for each speaker.
+2. In **Record**, the underlined word is the collection target. Read the **whole sentence** once, without adding your name or emphasizing the target. In **Word list** you can select a topic or search for a word.
+3. Find a quiet place. Hold the microphone about a handspan away. Tap the microphone, allow access, wait for the recording indicator, speak and tap stop. The maximum is 14 seconds.
+4. Listen through the clip. Retake if you miss a word, hear background music or catch another person speaking. Before submitting, read [how your recording may be used](DATA.md). You can practice locally without sharing.
+5. Check **My voice** for review status, retake requests or removal. Save the recovery code privately. Don't clear your cookies first. Each group of five submissions is a small session milestone, never a limit.
+
+## Check the language
+
+The first 80 examples are draft material. A native Tedim speaker should review the complete list before a public recruitment drive. Do not assume every speaker who identifies as Zomi uses the same variety. This collection is specifically for Tedim/Tiddim Chin.
+
+For an existing issue, use **Report** in the recorder, or open a GitHub issue with the word, sentence and a proposed correction. Do not post an audio clip or speaker information in an issue.
+
+A new prompt table uses UTF-8 and this exact header. The first row below illustrates the format. It is already in the starter list.
+
+```csv
+topic,word,text,goal
+greetings,dam,Na dam hiam?,5
+```
+
+- Topics are `greetings`, `home`, `food`, `time`, `travel`, `nature`, `learning`, `numbers` and `other`.
+- One active target word per row. It must appear as a complete word in the sentence. Use a short natural sentence, at most 18 words and 125 characters. Spell out numbers. Avoid personal details, songs, copied books and unlicensed translations.
+- Each target has its own goal from 1 to 500 profiles. Choose useful everyday words, questions, various syllable endings, vowel patterns, natural contrasts and speaker-selected spelling. Record spelling conventions and where the prompts originated. Avoid claiming phonetic coverage from a word count alone.
+- Only submit original text you can distribute under CC BY 4.0. Quote CSV fields that contain commas. A batch has at most 400 rows and the pilot supports 2,000 active words.
+- Editing `prompts.csv` changes the first seed for **new databases**. Existing installations use **Word plan → Add original prompts**. A batch is accepted as a whole or rejected. The coverage CSV includes extra reporting columns and is not an import file.
+
+## Review clips
+
+Use the reviewer key at `/team`. Play the recording to the end. Check the exact spelling, natural phrasing, matching speech, a single adult voice, permission, absence of music and privacy. The first approval also verifies the sentence. If in doubt, do not approve.
+
+- **Approve STT** for clear, accurate speech.
+- **STT + TTS** only with specific project consent, low noise, no strong echo, a consistent voice, clean starts and complete endings. The automatic format and level gate cannot verify the speaker or text.
+- **Request retake** for an incorrect reading, an interrupted word or background noise. This removes the stored audio and shows a reason to its contributor.
+- For a bad script ask the admin to pause the target. Pausing excludes the prompt from new recordings and exports. Resolve pending takes and import the correction as a new row. Never rewrite the words of an existing recording.
+- Never use the staff portal to share raw files. A maintainer should review the final release separately.
+
+## Code contributions
+
+Keep the public volunteer flow simple and mobile-friendly. Include tests for consent, privacy, prompt matching and export changes. Use a test database. Never commit local keys, contributor codes or recordings.
