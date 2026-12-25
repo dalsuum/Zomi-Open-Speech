@@ -1,8 +1,8 @@
 # Zomi Open Speech
 
-**A community voice collection for Tedim Chin (Tiddim, Zomi · `ctd`).** Open a link on a phone or computer, read one sentence and listen before sending. No app installation, email address or existing project knowledge needed.
+**A community voice collection for Tedim Chin (Tiddim, Zomi · `ctd`).** Create a volunteer account on your phone or computer. Sign in to record, listen before sending and track your contributions across devices. No installation or email address is needed.
 
-တီတိန် ဇိုမီးစကားသံ မှတ်တမ်းတင်ဖို့ စေတနာ့ဝန်ထမ်းအဖြစ် ပါဝင်နိုင်ပါတယ်။ ဖုန်းမှာ လင့်ခ်ဖွင့်ပြီး စာကြောင်းတစ်ကြောင်း ဖတ်ပေးရုံပါ။
+တီတိန် ဇိုမီးစကားသံ မှတ်တမ်းတင်ဖို့ စေတနာ့ဝန်ထမ်းအဖြစ် ပါဝင်နိုင်ပါတယ်။ နာမည်နဲ့ အကောင့်ဖွင့်ပြီး ဝင်ပါ။ ဖုန်းပေါ်ကနေ အသံသွင်းပြီး ကိုယ့်မှတ်တမ်းကို ပြန်ကြည့်နိုင်ပါတယ်။
 
 **[မြန်မာလမ်းညွှန်](GUIDE-MM.md)** · [Volunteer and editor guide](CONTRIBUTING.md) · [Data and consent](DATA.md) · [VM deployment](DEPLOY.md) · [Word plan](prompts.csv)
 
@@ -10,10 +10,11 @@
 
 ## Join in
 
-- **Speakers** can read at their own pace, skip a prompt, report an issue, retake or withdraw. Use **My voice** to save a private recovery code. One profile should represent one speaker.
+- **Speakers** use a name, unique username and password. Save the recovery code at registration. Sign in on any device with the same account. One speaker per account. For recordings made before accounts, select **Recorded here before accounts?** during registration.
+- **Dashboard** shows your next sentence, a choice of daily goal, seven days of activity, total retained audio and recent decisions. Select a count to see matching recordings. In **My voice** you can listen, retake or withdraw.
 - **Tedim speakers and teachers** can check [the starter sentences](prompts.csv) or propose independent, openly licensed additions. Correct the sentence before gathering more voices for it.
 - **Reviewers** listen, check the exact text and accept or request a new take. Project-specific TTS training requires a separate opt-in and clean audio.
-- **Hosts** run the recorder on a single HTTPS domain. Share the root URL with volunteers, never a staff key. This repository contains source code and draft prompts. A live volunteer link becomes available after deployment.
+- **Hosts** run the recorder on a single HTTPS domain. Share the root URL with volunteers, never a staff key. This repository contains source code and draft prompts. Existing operators should follow the [account upgrade steps](DEPLOY.md#upgrade-an-existing-collection).
 
 The initial plan has **80 draft target words in 8 themes**, each in context. The starting goal of 5 different profiles per word is 400 accepted readings. This is a collection pilot, not a trained voice model or an exhaustive phonetic inventory. The queue prioritizes words with fewer contributions relative to their goal. Pending clips reserve room. Only human approvals advance the goal.
 
@@ -38,7 +39,7 @@ python -m unittest discover -s tests -v
 node --test tests/*.test.cjs
 ```
 
-`site/` contains the English and Burmese browser interface and microphone capture code. `server.py` serves the app and handles profiles, consent, review and export. `prompts.py` validates the CSV vocabulary plan. `audio_io.py` checks short WAVs and prepares clean exports. Tests use silent fixtures and mocked successful signal checks. Always test with real native speakers on target devices before a public drive.
+`site/` contains the English and Burmese browser interface and microphone capture code. `server.py` handles the API, consent, review and export. `accounts.py` handles volunteer identities, password hashing and sessions. The administrator roster links private names to speaker IDs. Reviewers and exports use only the IDs. `prompts.py` validates the CSV vocabulary plan. `audio_io.py` checks short WAVs and prepares clean exports. Tests use silent fixtures and mocked successful signal checks. Always test with real native speakers on target devices before a public drive.
 
 ## Sharing
 

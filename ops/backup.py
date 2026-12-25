@@ -15,7 +15,10 @@ with tempfile.TemporaryDirectory() as folder:
     dest=sqlite3.connect(copy)
     try:
         src.backup(dest,pages=256)
+        dest.execute("PRAGMA secure_delete=ON")
         dest.execute("DELETE FROM sessions")
+        if dest.execute("SELECT 1 FROM sqlite_master WHERE name='volunteer_sessions'").fetchone():
+            dest.execute("DELETE FROM volunteer_sessions")
         dest.commit()
         if dest.execute("PRAGMA quick_check").fetchone()[0]!="ok":
             raise SystemExit("Backup verification failed.")

@@ -5,16 +5,16 @@
 <script defer src="/static/common.js"></script><script defer src="/static/team.js"></script></head>
 <body>
 <header><div class="wrap spread teamtop"><a class="brand" href="/"><img src="/static/mark.svg" width="38" height="38" alt="">Zomi Open Speech</a>
-<button class="line small" id="logout" hidden>Sign out</button><a href="/" class="link" id="back">← Record</a></div></header>
+<button class="line small" id="logout" hidden>Sign out</button><a href="/" class="link" id="back">← Volunteers</a></div></header>
 <main class="wrap">
 <div class="note" id="note" hidden role="status"></div>
-<form id="login" class="block login"><h1>Review team</h1><p class="explanation">Use a project key to review Tedim recordings. To contribute your voice, <a class="link" href="/">go to the recorder</a>.</p>
+<form id="login" class="block login"><h1>Review team</h1><p class="explanation">Use a project key to review Tedim recordings. To contribute your voice, <a class="link" href="/">sign in as a volunteer</a>.</p>
 <label>Team access key<input type="password" id="password" autocomplete="current-password" required maxlength="256"></label>
 <button class="primary">Sign in</button></form>
 <div id="panel" hidden>
 <div class="intro"><div><h1>Speech collection</h1><p id="stats"></p></div><button id="sync" class="line small">Refresh</button></div>
 <div class="counters" id="totals"></div>
-<div class="buttons tabs"><button class="primary small" data-section="queue">Review</button><button class="line small" data-section="library">Word plan</button><button class="line small manager" data-section="release">Export dataset</button></div>
+<div class="buttons tabs"><button class="primary small" data-section="queue">Review</button><button class="line small" data-section="library">Word plan</button><button class="line small manager" data-section="volunteers">Volunteers</button><button class="line small manager" data-section="release">Export dataset</button></div>
 <section id="queue">
 <div class="spread"><select id="state" aria-label="Queue"><option value="waiting">Awaiting review</option><option value="accepted">Approved</option></select>
 <div class="buttons"><button id="first" class="link">First page</button><button id="next" class="link">Next 50 →</button></div></div>
@@ -40,6 +40,11 @@
 <button class="primary" id="add">Import batch</button></details>
 <div class="filters"><input id="search" type="search" placeholder="Find a word" aria-label="Find a word"><select id="which" aria-label="Status"><option value="all">All prompts</option><option value="issues">Reported</option><option value="active">Active</option><option value="paused">Paused</option><option value="draft">Drafts</option></select></div>
 <div id="plan"></div>
+</section>
+<section id="volunteers" hidden>
+<div class="spread"><h2 id="rosterTitle">Volunteers</h2><div class="buttons"><button id="rosterFirst" class="link">First page</button><button id="rosterNext" class="link">Next 50 →</button></div></div>
+<p class="explanation">Private account names for administrators only. Reviewers and dataset downloads use speaker IDs. Counts reflect each account’s current recordings, including requests to retake.</p>
+<div id="roster"></div>
 </section>
 <section id="release" hidden>
 <h2>Export human-reviewed clips</h2>

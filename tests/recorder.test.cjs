@@ -86,3 +86,29 @@ test("queue gives priority to missing words and excludes this speaker's pending 
   box.info.mine[0].status="retry";box.selectNext();assert.equal(box.active.id,2);
   box.topic="food";box.selectNext();assert.equal(box.active,null)
 });
+
+test("an expired or unavailable session never opens the microphone",async()=>{
+  for(const allowed of [async()=>false,async()=>{throw new Error("offline")}]){
+    const box=sandbox();
+    let called=false,closed=false,error;
+    box.window.isSecureContext=true;
+    box.window.AudioContext=class {async resume(){}async close(){closed=true}};
+    box.navigator={mediaDevices:{getUserMedia(){called=true}}};
+    const r=new box.RecordTest(assert.fail,assert.fail,assert.fail,e=>{error=e});
+    await r.start(allowed);
+    assert.equal(called,false);assert.equal(closed,true);
+    assert.ok(["signin","network"].includes(error))
+  }
+});
+test("progress counts current submissions by local day and excludes removed audio from duration",()=>{
+  const box={done:x=>["both","stt"].includes(x.status)};
+  vm.runInNewContext(src("dashboard.js"),box);
+  const today=new Date(2026,11,25,12),midnight=new Date(2026,11,25);
+  const row=(status,offset)=>({status,seconds:2,created:midnight.getTime()/1000+offset});
+  const stats=box.dailyStats([row("waiting",0),row("retry",1),row("both",2),
+    row("stt",-1),row("stt",-8*86400)],today);
+  assert.equal(stats.days.length,7);assert.equal(stats.today,2);assert.equal(stats.week,3);
+  assert.equal(stats.days[5].count,1);assert.equal(stats.totals.seconds,8);
+  assert.equal(stats.totals.accepted,3);assert.equal(stats.totals.waiting,1);
+  assert.equal(stats.totals.retry,1);assert.equal(box.dailyStats([],today).week,0)
+});

@@ -7,7 +7,7 @@ const messages={login:"Sign in with a valid team key.",admin:"An administrator k
 function loginForm(){
  $("hear").pause();$("hear").removeAttribute("src");$("hear").load();$("password").value="";
  $("panel").hidden=$("logout").hidden=true;$("login").hidden=$("back").hidden=false;
- for(const id of ["plan","list","voice","read","alias","details","stats","totals"])$(id).replaceChildren();
+ for(const id of ["plan","list","voice","read","alias","details","stats","totals","roster"])$(id).replaceChildren();
  model=selected=null;cursor=0;section="queue"
 }
 async function work(fn){
@@ -16,6 +16,25 @@ async function work(fn){
  try{await fn()}catch(e){if(e.status===401)loginForm();notify(messages[e.message]||e.message)}
  finally{busy=false}
 }
+let rosterCursor=0, rosterNext=0;
+async function listVolunteers(after){
+ const roster=await api("team/volunteers?after="+after);
+ if(model?.role!=="admin"||section!=="volunteers")return;
+ rosterCursor=after;
+ rosterNext=roster.people.at(-1)?.seq||0;
+ $("rosterTitle").textContent="Volunteers · "+roster.total;
+ $("rosterNext").hidden=!roster.more;
+ $("rosterFirst").hidden=!after;
+ const people=roster.people.map(person=>{
+   const row=el("article",null,"listrow"),who=el("div"),stats=el("div");
+   who.append(el("h3",person.name),el("p",person.alias+" · Joined "+new Date(person.created*1000).toLocaleDateString()));
+   stats.append(el("b",person.submitted+" submitted"),el("p",person.approved+" approved · "+person.waiting+" in review · "+person.retakes+" retakes"));
+   row.append(who,stats);return row
+ });
+ $("roster").replaceChildren(...(people.length?people:[el("p","No registered volunteers yet.","empty")]))
+}
+$("rosterFirst").onclick=()=>work(()=>listVolunteers(0));
+$("rosterNext").onclick=()=>work(()=>listVolunteers(rosterNext));
 function go(where){
  if(where!=="queue")$("hear").pause();
  section=where;
@@ -65,7 +84,7 @@ function display(){
 async function reload(){
  model=await api("team/overview?show="+$("state").value+"&after="+cursor);
  if(cursor&&!model.queue.length){cursor=0;return reload()}
- display()
+ display();if(section==="volunteers")await listVolunteers(rosterCursor)
 }
 function drawPlan(){
  const filter=$("which").value,query=$("search").value.toLowerCase().trim();
@@ -100,7 +119,11 @@ $("sync").onclick=()=>work(reload);
 $("state").onchange=$("first").onclick=()=>{cursor=0;work(reload)};
 $("next").onclick=()=>{cursor=model.queue.at(-1).seq;work(reload)};
 $("search").oninput=$("which").onchange=drawPlan;
-$$("[data-section]").forEach(b=>b.onclick=()=>go(b.dataset.section));
+$$("[data-section]").forEach(b=>b.onclick=()=>work(async()=>{
+ go(b.dataset.section);
+ if(section==="volunteers")await listVolunteers(0);
+ else $("roster").replaceChildren()
+}));
 $("login").onsubmit=e=>{e.preventDefault();work(async()=>{
  const key=$("password").value.trim();$("password").value="";
  await api("team/login",{key});await reload()

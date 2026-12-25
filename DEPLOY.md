@@ -2,6 +2,21 @@
 
 This is an independently hosted speech collection service. A small pilot can start on a Linux VM with 2 CPU cores, 2–4 GB RAM and 25 GB or more of persistent disk. Those are planning estimates, not tested capacity. No GPU or external AI service is required. Do not place this application on a static-only host.
 
+## Upgrade an existing collection
+
+Use the original checkout, Linux account and running Compose project. Keep `.env`. No new secrets, database service or mail server are needed. Before switching, tell prior volunteers to keep their old browser cookies or save their private profile code. Ask people to finish any pending recordings and close the old page. The update restarts the app.
+
+```bash
+cd ~/Zomi-Open-Speech
+git pull --ff-only && bash ops/upgrade.sh
+```
+
+The script uses Docker Compose v2 with `--wait`, Python 3 and curl. It uses sudo for Docker if necessary. It builds the image, takes a consistent snapshot from the running app into `~/zomi-private-backups/` and verifies the SQLite file before replacing any container. Keep enough space for backups. Store the backup privately, with a second encrypted copy elsewhere. The script checks HTTPS health and verifies unauthenticated requests to `/api/state` return 401. It never resets the volume or rolls back on its own. If a health check fails, inspect `sudo docker compose ps` and `sudo docker compose logs --tail 50 app proxy` locally before doing anything else.
+
+The first start creates two tables alongside the existing ones. Unclaimed speaker IDs and recordings stay intact and keep the original consent and dataset split. Registration can link an earlier speaker once, either via an explicit selection with the previous cookie or via the previous 43-character code. The link retires the old credential. It cannot merge two existing accounts. Old guest APIs are retired. Do not run the anonymous version against this database after migration. If rollback is essential, preserve the current database and new submissions, isolate the service and rehearse a restore from the pre-upgrade snapshot.
+
+In a private browser window verify sign-in appears, create a volunteer account and save its one-use recovery code. Sign in, inspect the dashboard, then sign out and check that `/#record` shows sign-in again. Test on a phone and a second device. In `/team` the admin has a **Volunteers** tab with names and contribution counts. Reviewers must not see that tab. Do not copy the roster to any public dataset.
+
 ## Prepare
 
 1. Install Git, Python 3 and [Docker Engine with Compose v2](https://docs.docker.com/engine/install/ubuntu/) on a VM you control. Verify `docker compose version` works. Use a trusted administration account.
@@ -28,10 +43,12 @@ Expected health reply is `{"status":"ok"}`. If the proxy is waiting on the app, 
 
 ## Manage access
 
-- Open `https://voice.example.org/` to contribute. The site requires no sign-up. Share this root address after completing the pilot checks.
+- Open `https://voice.example.org/` to contribute. Each volunteer registers with a name, username and password before recording. Share this root address after completing the pilot checks.
 - Open `https://voice.example.org/team` on a trusted device. Read `.env` privately on the VM. `ADMIN_KEY` grants prompt editing, human review and release generation. `REVIEW_KEY` grants listening and review with viewing access to the plan. Give only the reviewer key to trusted reviewers via a secure channel. Do not post keys, logs containing keys or screenshots of settings in GitHub.
-- Both keys are generated randomly by `setup.sh`. They represent shared roles, not audited individual staff accounts. Sessions expire after eight hours or an app restart. Sign out on shared computers. Use separate staff accounts and a managed identity provider before expanding beyond a small trusted team. Reviewers are trusted with all submitted audio.
+- Both keys are generated randomly by `setup.sh`. They represent shared roles, not audited individual staff accounts. Staff sessions expire after eight hours or an app restart. Sign out on shared computers. Use separate staff accounts and a managed identity provider before expanding beyond a small trusted team. Reviewers are trusted with all submitted audio.
 - To rotate a key, generate a new high-entropy value privately, update `.env` and run `docker compose up -d --force-recreate app`. Restart the proxy after replacing the app if necessary. Do not print configuration containing secrets to a public log.
+
+Volunteer sign-in is independent of staff keys. HTTPS deployments issue a secure, HTTP-only, same-site cookie for seven days per sign-in, up to ten active sessions per account. Sign-out revokes that session. A password change replaces the recovery code and signs out other devices. Reset with the username and current recovery code revokes all sessions. Passwords use scrypt with random salts. No SMTP account, verification email, telephone number or government ID is involved. A username is not proof of real-world identity. Account names are private. Restrict access to admins, database storage and backups. Sign-in attempts are rate limited in the single server process. Shared IPs may hit limits during group sign-ups.
 
 ## Launch checklist
 
@@ -60,7 +77,7 @@ mv "$backup.partial" "$backup"
 
 Rehearse restores on an isolated VM with no public traffic. Stop the application before replacing the database. Retain the previous database and its WAL sidecars as a set, then install a validated standalone snapshot into a fresh volume with owner UID/GID 10001 and filename `community.sqlite3`. Check integrity, staff access, clips and recent withdrawals before putting it back into service. A restore can otherwise bring deleted clips back. Never run `docker compose down -v` on a live collection unless deliberately retiring all data.
 
-For an upgrade, take a backup, read release notes, run `git pull --ff-only` and `docker compose up -d --build`, then repeat the health and consent checks. Restarting the app ends active staff sessions.
+For upgrades follow the instructions above, then repeat the health and consent checks. Restarting the app ends active staff sessions.
 
 ## Limits
 

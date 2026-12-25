@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
 WORKDIR /srv
 COPY requirements.txt .
 RUN python -m pip install --no-cache-dir -r requirements.txt
-COPY server.py audio_io.py prompts.py prompts.csv ./
+COPY server.py accounts.py audio_io.py prompts.py prompts.csv ./
 COPY site ./site
 COPY ops/backup.py ./ops/
 USER 10001:10001

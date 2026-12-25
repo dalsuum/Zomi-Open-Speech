@@ -2,6 +2,19 @@
 const $=id=>document.getElementById(id);
 const $$=query=>Array.from(document.querySelectorAll(query));
 const symbols={
+ grid:'<rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/>',
+ lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3m-4 5v2"/>',
+ eye:'<path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/>',
+ private:'<path d="m3 3 18 18M8 6q8-4 14 6l-3 4M5 8l-3 4q6 10 14 6"/>',
+ wave:'<path d="M3 10v4m4-9v14m5-17v20m5-15v10m4-7v4"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
+ approved:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+ edit:'<path d="m4 15 12-12q1-1 3 1t1 3L8 19l-5 1zm10-10 5 5M13 21h8"/>',
+ exit:'<path d="M10 3H4v18h6m-1-9h12m-5-5 5 5-5 5"/>',
+ copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H3V3h12v2"/>',
+ play:'<path d="M7 4v16l13-8Z"/>',
+ people:'<circle cx="9" cy="8" r="3.7"/><path d="M2 20v-2a7 5 0 0114 0v2m0-16a4 4 0 010 8m3 2q3 1 3 6"/>',
+
  mic:'<rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/>',
  book:'<path d="M3 5q4-2 9 1 4-3 9-1v15q-4-2-9 0-4-2-9 0zM12 6v14"/>',
  user:'<circle cx="12" cy="7.5" r="4.2"/><path d="M4 21v-2a8 5 0 0 1 16 0v2"/>',
@@ -43,8 +56,10 @@ async function api(route,body,method,headers={}){
  const options={method:method||(body===undefined?"GET":"POST"),headers:{"X-Zomi":"1",...headers}};
  if(body instanceof Blob){options.body=body}
  else if(body!==undefined){options.headers["Content-Type"]="application/json";options.body=JSON.stringify(body)}
+ if(document.body.classList.contains("studio")&&info.speaker)options.headers["X-Speaker"]=info.speaker;
  const res=await fetch("/api/"+route,options);
  const result=await res.json().catch(()=>({detail:"network"}));
+ if(res.status===401&&result.detail==="signin"&&document.body.classList.contains("studio"))leaveStudio();
  if(!res.ok||result.detail){const e=new Error(String(result.detail||"network"));e.status=res.status;throw e}
  return result
 }

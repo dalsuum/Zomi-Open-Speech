@@ -18,12 +18,19 @@ class VoiceRecorder{
   constructor(onReady,onTick,onDone,onError){
     Object.assign(this,{onReady,onTick,onDone,onError,blocks:[],n:0,stopped:false,closing:false})
   }
-  async start(){
+  async start(checkSession){
     try{
       const Context=window.AudioContext||window.webkitAudioContext;
       if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||!Context)throw new Error("support");
       const ctx=this.ctx=new Context();
       const resume=ctx.resume().catch(()=>{});
+      // Resume in the button gesture for mobile Safari. Do not open the mic before sign-in is confirmed.
+      if(checkSession){
+        let present;
+        try{present=await checkSession()}catch{this.cancel("network");return}
+        if(this.stopped)return;
+        if(!present){this.cancel("signin");return}
+      }
       const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,noiseSuppression:false,
         echoCancellation:false,autoGainControl:false},video:false});
       if(this.stopped){stream.getTracks().forEach(x=>x.stop());return}

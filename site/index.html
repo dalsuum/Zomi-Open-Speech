@@ -2,20 +2,51 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f9f8f3"><meta name="description" content="Record short Tedim Chin sentences and help build an open Zomi speech dataset. Contribute from a phone or laptop.">
-<title>Zomi Open Speech</title>
+<title>Dashboard · Zomi Open Speech</title>
+
 <link rel="icon" href="/static/mark.svg"><link rel="stylesheet" href="/static/base.css">
-<script defer src="/static/common.js"></script><script defer src="/static/recorder.js"></script><script defer src="/static/app.js"></script>
+<link rel="stylesheet" href="/static/account.css"><link rel="stylesheet" href="/static/dashboard.css">
+<script defer src="/static/common.js"></script><script defer src="/static/recorder.js"></script><script defer src="/static/account.js"></script><script defer src="/static/dashboard.js"></script><script defer src="/static/app.js"></script>
 </head>
-<body>
+<body class="studio">
 <header><div class="top wrap">
-<a href="#record" class="brand"><img src="/static/mark.svg" alt="" width="40" height="40">Zomi Open Speech</a>
-<nav><a href="#record" data-nav="record"><i data-icon="mic"></i><span data-t="record">Record</span></a><a href="#words" data-nav="words"><i data-icon="book"></i><span data-t="words">Word list</span></a><a href="#mine" data-nav="mine"><i data-icon="user"></i><span data-t="mine">My voice</span></a></nav>
-<div class="extras"><button class="line small" id="language"><i data-icon="globe"></i><span lang="my">မြန်မာ</span></button><button class="iconbtn" id="help" aria-label="Help"><i data-icon="help"></i></button></div>
+<a href="#dashboard" class="brand"><img src="/static/mark.svg" alt="" width="40" height="40">Zomi Open Speech</a>
+<nav><a href="#dashboard" data-nav="dashboard"><i data-icon="grid"></i><span data-t="dashboard">Dashboard</span></a><a href="#record" data-nav="record"><i data-icon="mic"></i><span data-t="record">Record</span></a><a href="#words" data-nav="words"><i data-icon="book"></i><span data-t="words">Word list</span></a><a href="#mine" data-nav="mine"><i data-icon="wave"></i><span data-t="mine">My voice</span></a></nav>
+<div class="extras"><button class="line small" id="language"><i data-icon="globe"></i><span lang="my">မြန်မာ</span></button><button id="account" aria-label="Account settings" disabled><b id="initials"></b><i data-icon="down"></i></button></div>
 </div></header>
 <main class="wrap">
 <noscript>Please allow JavaScript for microphone recording.</noscript>
 <div id="note" class="note" role="status" hidden></div>
-<section id="record" class="view">
+<section id="dashboard" class="view" hidden>
+<div class="intro">
+<div><h1 id="hello" dir="auto"></h1><p id="greeting"></p></div>
+<button class="line small" id="refresh"><i data-icon="restart"></i><span data-t="refresh"></span></button></div>
+<div class="dashHero">
+<article class="nextcard">
+<div class="eyebrow"><i data-icon="mic"></i><span id="nextLabel"></span></div>
+<h2 id="nextLine" lang="ctd"></h2>
+<button id="start" class="primary"><i data-icon="mic"></i><span id="startLabel"></span></button>
+</article>
+<article class="box daily">
+<div class="spread"><h2 data-t="today"></h2><button class="iconbtn" id="editGoal" aria-label="Edit daily goal"><i data-icon="edit"></i></button></div>
+<div class="progressBox"><div class="ring">
+<svg viewBox="0 0 110 110" aria-hidden="true"><circle cx="55" cy="55" r="48"/><circle id="arc" cx="55" cy="55" r="48" pathLength="100" stroke-dasharray="0 100"/></svg>
+<div><b id="goalCount"></b><small id="outOf"></small></div>
+</div><div><b id="dailyTitle"></b><p class="muted" id="dailyCopy"></p></div></div>
+</article>
+</div>
+<div class="dashMetrics" id="totals"></div>
+<div class="detailgrid">
+<article class="box recent">
+<div class="spread"><h2 data-t="recent"></h2><a class="link" id="viewAll" href="#mine"><span data-t="viewAll"></span><i data-icon="arrow"></i></a></div>
+<div id="recentList"></div></article>
+<article class="box activity">
+<div class="spread"><h2 data-t="week"></h2><b id="weekCount"></b></div>
+<div id="days"></div>
+<div id="seconds"></div></article>
+</div>
+</section>
+<section id="record" class="view" hidden>
 <div class="intro">
 <div><h1 data-t="title">Lend your voice</h1><p data-t="subtitle">Read the sentence aloud in Tedim, at your natural pace.</p></div>
 <div class="session"><div class="spread"><span data-t="session">This session</span><b id="score">0 / 5</b></div><div id="steps" aria-hidden="true"></div></div>
@@ -55,11 +86,10 @@
 </section>
 <section id="mine" class="view" hidden>
 <div class="intro"><div><h1 data-t="mine">My voice</h1><p id="person"></p></div>
-<div class="buttons"><button class="line small" id="restore" data-t="restore"></button><button class="primary small" id="identity" data-t="code"></button></div></div>
+<div class="buttons"><select id="statusFilter" aria-label="Filter recordings"></select></div></div>
 <div id="profile" class="counters"></div><p class="explanation" data-t="mineIntro"></p><div id="history"></div>
-<button class="link caution" id="forget" data-t="signout"></button>
 </section>
 </main>
-<footer class="wrap spread"><span>© Zomi Open Speech</span><div><button class="link" id="about" data-t="about">About</button><a class="link" href="/team" data-t="team">Review team</a></div></footer>
+<footer class="wrap spread"><span>© Zomi Open Speech</span><div><button class="link" id="help" data-t="tips"></button><button class="link" id="about" data-t="about">About</button><a class="link" href="/team" data-t="team">Review team</a></div></footer>
 <dialog id="modal"><div class="spread"><h2 id="dialogTitle"></h2><button id="close" class="iconbtn" aria-label="Close"><i data-icon="close"></i></button></div><div id="dialogBody"></div></dialog>
 </body></html>

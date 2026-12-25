@@ -1,9 +1,9 @@
 "use strict";
-const copy={
+const copy={...accountCopy,...dashboardCopy,
   title:["Lend your voice","ကိုယ့်အသံနဲ့ ပါဝင်ပါ"],
   subtitle:["Read the sentence aloud in Tedim, at your natural pace.","တီတိန်စာကြောင်းတစ်ကြောင်းလုံးကို ပုံမှန်စကားပြောသလို ဖတ်ပါ။"],
   record:["Record","အသံသွင်း"], words:["Word list","စကားလုံးများ"],mine:["My voice","ကိုယ့်အသံ"],
-  session:["This session","ယခုအကြိမ်"],report:["Report","အကြောင်းကြား"],focus:["Focus word","အဓိကစကားလုံး"],
+  session:["Daily goal","နေ့စဉ်ပန်းတိုင်"],report:["Report","အကြောင်းကြား"],focus:["Focus word","အဓိကစကားလုံး"],
   tips:["Recording tips","ဖတ်နည်း"],skip:["Skip","ကျော်မယ်"],again:["Retake","ပြန်သွင်းမယ်"],
   send:["Submit clip","အသံပို့မယ်"],privacy:["Audio stays on your device until you submit it.","မပို့မချင်း အသံကို ဒီစက်မှာပဲ ထားပါတယ်။"],
   use:["How we use your voice","အသံကို ဘယ်လိုသုံးမလဲ"],goal:["Community goal","အားလုံးရဲ့ ရည်မှန်းချက်"],
@@ -17,7 +17,7 @@ const copy={
   retry:["Try again","ထပ်ဖတ်ရန်"],met:["Goal reached","ပြည့်ပြီ"],submitted:["Submitted","ပို့ပြီး"],
   complete:["You're all caught up","ဒီအုပ်စု ဖတ်ပြီးပါပြီ"],browse:["Browse words","စကားလုံးတွေ ကြည့်မယ်"],
   sent:["Thank you! Your clip is waiting for review.","ကျေးဇူးတင်ပါတယ်။ အသံဖိုင်ကို စိစစ်ဖို့ လက်ခံထားပါတယ်။"],
-  milestone:["Five more clips submitted. Thank you for sharing your voice!","အသံဖိုင် ငါးခု ပို့ပြီးပါပြီ။ ပါဝင်ပေးလို့ ကျေးဇူးတင်ပါတယ်။"],
+  milestone:["Daily goal reached. Thank you for sharing your voice!","ဒီနေ့အတွက် ပန်းတိုင်ပြည့်ပါပြီ။ ပါဝင်ပေးလို့ ကျေးဇူးတင်ပါတယ်။"],
   idle:["Tap to record","နှိပ်ပြီး အသံသွင်းပါ"], idleHint:["One full sentence · Up to 14 seconds","စာကြောင်းအပြည့် ဖတ်ပါ။ အများဆုံး ၁၄ စက္ကန့်"],
   pending:["Allow microphone access","မိုက်သုံးခွင့် ပေးပါ"],pendingHint:["Tap again to cancel","ပယ်ဖို့ ထပ်နှိပ်ပါ"],
   recording:["Tap to stop","ရပ်ရန် နှိပ်ပါ"],recordingHint:["Pause briefly before tapping stop.","စာကြောင်းဆုံးရင် ရပ်ပါ။"],
@@ -28,7 +28,7 @@ const copy={
   tip2:["Hold the microphone about a handspan away. Start, pause briefly and read the whole sentence once.","မိုက်ကို တစ်ထွာခန့် ခွာထားပါ။ အသံစဖမ်းပြီး ခဏနေမှ စာကြောင်းတစ်ကြောင်းလုံးကို တစ်ခေါက်ဖတ်ပါ။"],
   tip3:["Speak normally. The underlined word is our target. There is no need to stress it or say it twice.","အောက်လိုင်းတားထားတဲ့ စကားလုံးက စုဆောင်းချင်တဲ့ စကားလုံးပါ။ အထူးအလေးမပေးဘဲ သဘာဝကျကျ ဖတ်ပါ။"],
   tip4:["If the wording seems wrong, report the sentence or skip it. Don't add a name or personal details.","စာမှားနေရင် အကြောင်းကြားပါ သို့မဟုတ် ကျော်ပါ။ အမည်နဲ့ ကိုယ်ရေးအချက်အလက်တွေ ထပ်မပြောပါနဲ့။"],
-  how:["Zomi Open Speech collects Tedim (Tiddim Chin) speech for an open voice dataset. Anyone aged 18 or over can help, one sentence at a time. No account or installation is needed.","Zomi Open Speech က တီတိန် ဇိုမီးစကားသံတွေကို အများသုံး ဒေတာအဖြစ် စုဆောင်းပါတယ်။ အသက် ၁၈ နှစ်ပြည့်သူတိုင်း အကောင့်ဖွင့်စရာ၊ အက်ပ်တပ်စရာမလိုဘဲ တစ်ကြောင်းချင်းစီ ကူညီဖတ်နိုင်ပါတယ်။"],
+  how:["Zomi Open Speech collects Tedim (Tiddim Chin) speech for an open voice dataset. Sign in with your own volunteer account to contribute. Your name is private to you and project admins. People aged 18 or over can participate.","Zomi Open Speech က တီတိန် ဇိုမီးစကားသံတွေကို အများသုံး ဒေတာအဖြစ် စုဆောင်းပါတယ်။ အသက် ၁၈ နှစ်ပြည့်သူတိုင်း ကိုယ်ပိုင်အကောင့်နဲ့ ဝင်ပြီး ဖတ်နိုင်ပါတယ်။ သင့်အမည်ကို သင်နဲ့ စီမံသူတွေပဲ မြင်ရပါတယ်။"],
   about2:["The word list counts distinct volunteer profiles with approved clips. Starter prompts are drafts. Please report spelling and phrasing issues before recording.","အတည်ပြုပြီးတဲ့ မတူညီသော ပြောသူ ID တွေကို စကားလုံးစာရင်းမှာ ရေတွက်ပါတယ်။ စတင်သုံးတဲ့စာကြောင်းတွေက မူကြမ်းတွေပါ။ မှားနေရင် အသံမသွင်းခင် အကြောင်းကြားပါ။"],
   acknowledge:["Before sharing","အသံမပို့ခင် ဖတ်ပါ"], use1:["We store your audio, prompt, a random ID and consent choices for human review. Approved clips can be released with your ID under CC BY 4.0 for speech recognition, research and other uses.","အသံ၊ စာကြောင်း၊ ကျပန်း ID နဲ့ သဘောတူချက်ကို လူကိုယ်တိုင် စစ်ဆေးဖို့ သိမ်းပါတယ်။ အတည်ပြုပြီးတဲ့အသံကို စကားသံမှ စာပြောင်းခြင်း၊ သုတေသနနဲ့ အခြားအသုံးများအတွက် ID နဲ့အတူ CC BY 4.0 အောက်မှာ ထုတ်ဝေနိုင်ပါတယ်။"],
   use2:["Your voice may identify you. Others can copy, edit and redistribute public clips, including commercially. Voice imitation is possible. Deleting here cannot recall published copies or licenses already granted.","အသံကနေ သင့်ကို မှတ်မိနိုင်ပါတယ်။ အများသုံးဖိုင်တွေကို တခြားသူက စီးပွားရေးအပါအဝင် ကူးယူ၊ ပြင်ဆင်၊ ဖြန့်ဝေနိုင်ပြီး အသံတုလည်း ပြုလုပ်နိုင်ပါတယ်။ ဒီမှာဖျက်လည်း ဖြန့်ပြီးသားမိတ္တူနဲ့ ပေးပြီးသားလိုင်စင်တွေကို ပြန်ရုပ်သိမ်းလို့ မရပါ။"],
@@ -41,12 +41,8 @@ const copy={
   basic:["CC BY 4.0 · Project STT only","CC BY 4.0 · စီမံကိန်းအတွက် STT သာ"],
   reset:["Reset my consent choices","သဘောတူချက် ပြန်ရွေးမယ်"],spelling:["Spelling issue","စာလုံးပေါင်းမှား"],unnatural:["Unnatural sentence","ဖတ်ပုံ မသဘာဝကျ"],privacyIssue:["Personal information","ကိုယ်ရေးအချက်အလက် ပါဝင်နေ"],
   flagged:["Reported to the review team. Thank you!","စစ်ဆေးသူဆီ ပို့ပြီးပါပြီ။ ကျေးဇူးတင်ပါတယ်။"],
-  restore:["Restore profile","ID ပြန်ယူမယ်"],code:["My recovery code","ကိုယ်ပိုင်ကုဒ်"],signout:["Leave this profile on this device","ဒီစက်မှာ ဒီ ID ကနေ ထွက်မယ်"],
-  leave:["Save your private code first. Without it you may lose access to earlier clips. Continue?","ကိုယ်ပိုင်ကုဒ်ကို အရင်သိမ်းပါ။ မရှိရင် အရင်ဖိုင်တွေကို ပြန်ကြည့်လို့ မရနိုင်ပါ။ ဆက်လုပ်မလား။"],
-  keyHint:["Keep this code private. Anyone with it can play or delete your clips. Save it before clearing cookies or changing devices.","ဒီကုဒ်ရသူက အသံဖိုင်တွေကို ဖွင့်တာ၊ ဖျက်တာ လုပ်နိုင်ပါတယ်။ စက်မပြောင်းခင်၊ cookie မဖျက်ခင် ဒီကုဒ်ကို လျှို့ဝှက်သိမ်းထားပါ။"],
-  restoreHint:["Enter your recovery code. Switching profiles replaces access on this device. Save your current code first.","အရင်ကုဒ် ထည့်ပါ။ စက်ပေါ်က ID ပြောင်းသွားမှာဖြစ်လို့ လက်ရှိကုဒ်ကို အရင်သိမ်းပါ။"],
-  mineIntro:["Your profile stays in this browser. Save your code to use the same ID on another device. Use separate profiles for different speakers.","ဒီ browser မှာ ကိုယ့် ID ကျန်နေပါမယ်။ စက်ပြောင်းရင် ID တူကို သုံးနိုင်ဖို့ ကုဒ်သိမ်းထားပါ။ တခြားလူဖတ်ရင် ID အသစ် သုံးပါ။"],
-  noClips:["Your recordings will appear here.","အသံပို့ပြီးရင် ဒီနေရာမှာ မြင်ရပါမယ်။"],guest:["No account needed","အကောင့်ဖွင့်စရာ မလိုပါ။"],
+  mineIntro:["Select a review status to filter recordings. Retakes replace the previous entry.","စိစစ်မှုအခြေအနေ နဲ့ စစ်ထုတ်ကြည့်နိုင်ပါတယ်။ ပြန်သွင်းတဲ့အသံက အရင်မှတ်တမ်းကို အစားထိုးပါမယ်။"],
+  noClips:["Your recordings will appear here.","အသံပို့ပြီးရင် ဒီနေရာမှာ မြင်ရပါမယ်။"],
   remove:["Remove","ဖယ်မယ်"],sure:["Delete this clip and exclude it from future exports? Published copies cannot be recalled.","ဒီဖိုင်ကို ဖျက်ပြီး နောက်တစ်ကြိမ် ထုတ်မယ့်စာရင်းကနေ ဖယ်မလား။ ဖြန့်ပြီးသားမိတ္တူတွေကို ပြန်မယူနိုင်ပါ။"],
   noise:["Background noise","နောက်ခံဆူညံသံ"],cut:["Clip cut short","မဆုံးခင် ပြတ်သွားတယ်"],misread:["Words did not match","ဖတ်သံနဲ့ စာမကိုက်ပါ"],
   support:["Open this page in Safari or Chrome over HTTPS to record.","အသံသွင်းဖို့ HTTPS လင့်ခ်ကို Safari သို့မဟုတ် Chrome မှာ ဖွင့်ပါ။"],
@@ -69,13 +65,13 @@ const copy={
 let lang=0;
 try{lang=(localStorage.zomiLang||navigator.language).startsWith("my")?1:0}catch{}
 const t=k=>copy[k]?.[lang]||k;
-let info={items:[],mine:[],contact:""},active=null,topic="all",phase="idle",recorder=null,clip=null,clipURL="",page="record",session=0,consent=null,heard=false,skipSet=new Set(),busy=false;
+let info={items:[],mine:[],contact:""},active=null,topic="all",phase="idle",recorder=null,clip=null,clipURL="",page="dashboard",consent=null,heard=false,skipSet=new Set(),busy=false;
 const done=x=>x.status==="both"||x.status==="stt";
 const errorText=e=>copy[e.message]?t(e.message):t("network");
 const own=p=>info.mine.find(m=>m.prompt===p.id);
 const available=p=>p.approved+p.waiting<p.goal&&(!own(p)||own(p).status==="retry");
 const topics=()=>["all",...new Set(info.items.map(x=>x.topic))];
-const activePage=()=>["words","mine"].includes(location.hash.slice(1))?location.hash.slice(1):"record";
+const activePage=()=>["record","words","mine"].includes(location.hash.slice(1))?location.hash.slice(1):"dashboard";
 const fmt=n=>n.toLocaleString("en");
 const topicsSelect=(sel,keys)=>{const old=sel.value;sel.replaceChildren(...keys.map(k=>new Option(t(k),k)));if(keys.includes(old))sel.value=old};
 function wordText(node,item){
@@ -100,9 +96,9 @@ function selectNext(){
   active=(!info.mine.length&&!skipSet.size&&greeting)||pool[Math.floor(Math.random()*pool.length)]
 }
 function sessionBar(){
-  let level=session%5||Math.min(session,5);
-  $("score").textContent=level+" / 5";
-  $("steps").replaceChildren(...Array.from({length:5},(_,i)=>el("span",null,i<level?"done":"")))
+  const level=dailyStats(info.mine).today,goal=info.profile.goal;
+  $("score").textContent=level+" / "+goal;
+  $("steps").replaceChildren(...Array.from({length:goal},(_,i)=>el("span",null,i<level?"done":"")))
 }
 function drawRecord(){
   $("topicText").textContent=t(active?.topic||topic);
@@ -134,6 +130,7 @@ function controls(next){
   $("choice").hidden=$("changeConsent").hidden=!consent||next!=="preview";
   $("choice").textContent=t(consent?.tts?"opted":"basic");
   $("send").disabled=!heard||next!=="preview";$("again").disabled=next!=="preview";
+  $("account").disabled=locked;
   $("language").disabled=recording||next==="sending"||next==="pending";
   $("skip").disabled=locked||!active
 }
@@ -158,10 +155,11 @@ function pick(item){
 }
 function showProfile(){
   const count=info.mine.length;
-  $("person").textContent=info.speaker||t("guest");
-  $("identity").hidden=$("forget").hidden=!info.speaker;
+  $("person").textContent=info.profile.name+" · "+info.speaker;
+  topicsSelect($("statusFilter"),["allStatuses","accepted","waiting","retry"]);
+  const filter=$("statusFilter").value;
   $("profile").replaceChildren(counter(count,t("submitted")),counter(info.mine.filter(m=>m.status==="waiting").length,t("waiting")),counter(info.mine.filter(done).length,t("accepted")));
-  const rows=info.mine.map(item=>{
+  const rows=info.mine.filter(m=>filter==="allStatuses"||reviewStatus(m)===filter).map(item=>{
     const row=el("div",null,"listrow"),desc=el("div");
     desc.append(el("h3",item.text),el("p",[t(done(item)?"accepted":item.status),item.reason?t(item.reason):item.seconds.toFixed(1)+" s",new Date(item.created*1000).toLocaleDateString()].join(" · ")));
     row.append(desc);
@@ -176,7 +174,7 @@ function showProfile(){
     }));
     return row
   });
-  if(!count){const n=el("div",null,"empty");n.append(el("p",t("noClips")),button(t("record"),"primary",()=>location.hash="record"));rows.push(n)}
+  if(!rows.length){const n=el("div",null,"empty");n.append(el("p",t(count?"noMatches":"noClips")),button(t("record"),"primary",()=>location.hash="record"));rows.push(n)}
   $("history").replaceChildren(...rows)
 }
 function render(){
@@ -187,10 +185,20 @@ function render(){
   topicsSelect($("category"),topics());topicsSelect($("available"),["filter","need","filled"]);
   $$("[data-nav]").forEach(x=>{if(x.dataset.nav===page)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current")});
   $$(".view").forEach(x=>x.hidden=x.id!==page);
-  if(page==="record")drawRecord();else if(page==="words")showWords();else showProfile()
+  if(!info.profile)return;
+  $("account").disabled=phase!=="idle";
+  $("account").setAttribute("aria-label",t("settings")+" · "+info.profile.name);
+  $("initials").textContent=info.profile.name.split(" ").slice(0,2).map(n=>Array.from(n)[0]).join("").toUpperCase();
+  document.title=t(page)+" · Zomi Open Speech";
+  if(page==="record")drawRecord();else if(page==="words")showWords();else if(page==="mine")showProfile();else drawDashboard()
 }
 async function refresh(){
-  info=await api("state");selectNext();render()
+  const latest=await api("state");
+  if(info.speaker&&latest.speaker!==info.speaker){leaveStudio();return}
+  const chosen=active?.id;
+  info=latest;
+  if(phase!=="idle")return;
+  active=info.items.find(p=>p.id===chosen&&available(p));if(!active)selectNext();render()
 }
 
 function cleanClip(){
@@ -233,11 +241,12 @@ async function sendTake(tts){
   const promptId=active.id;
   try{
     const sent=await api("clips/"+promptId,clip,"POST",{"Content-Type":"audio/wav","X-Consent":info.policy,"X-Adult-Owner":"yes","X-TTS":tts?"yes":"no"});
-    cleanClip();controls("idle");session++;
-    info.mine.unshift({id:sent.id,prompt:promptId,text:active.text,seconds:0,created:Date.now()/1000,status:"waiting"});
+    cleanClip();controls("idle");
+    info.mine=info.mine.filter(x=>x.prompt!==promptId);
+    info.mine.unshift({id:sent.id,prompt:promptId,text:active.text,seconds:sent.seconds||0,created:Date.now()/1000,status:"waiting"});
     active.waiting+=1;
     skipSet.clear();selectNext();render();
-    notify(t(session%5===0?"milestone":"sent"),true);
+    notify(t(dailyStats(info.mine).today===info.profile.goal?"milestone":"sent"),true);
     const newer=await api("state").catch(()=>null);
     if(newer&&phase==="idle"&&page==="record"&&newer.mine.some(x=>x.id===sent.id)){
       const before=active?.id;info=newer;active=info.items.find(p=>p.id===before&&available(p));if(!active)selectNext();render()
@@ -267,7 +276,11 @@ $("capture").onclick=()=>{
       $("take").src=clipURL;controls("preview")
     },
     key=>{controls("idle");if(key)notify(t(key))});
-  recorder.start()
+  recorder.start(async()=>{
+    const data=await api("account/status");
+    if(!data.alias||data.alias!==info.speaker){leaveStudio();return false}
+    return true
+  })
 };
 $("take").onended=()=>{if(clip&&phase==="preview"){heard=true;controls("preview")}};
 $("again").onclick=()=>{cleanClip();notify();controls("idle");$("capture").focus()};
@@ -295,32 +308,10 @@ $("help").onclick=$("tips").onclick=()=>{
 $("about").onclick=()=>openModal(t("about"),el("p",t("how")),el("p",t("about2")),...policyNotes());
 $("policy").onclick=()=>openModal(t("use"),...policyNotes(),button(t("reset"),"line small",()=>{consent=null;closeModal()}));
 $("modal").addEventListener("close",()=>{$("dialogBody").replaceChildren()});
-$("identity").onclick=async()=>{
-  try{
-    const {code}=await api("code",{}),box=el("input");
-    box.readOnly=true;box.value=code;box.onclick=()=>box.select();
-    openModal(t("code"),el("p",t("keyHint")),box);box.select()
-  }catch(e){notify(errorText(e))}
-};
-$("restore").onclick=()=>{
-  const input=el("input");input.type="password";input.autocomplete="off";input.maxLength=60;
-  const msg=el("p","","caution"),go=button(t("restore"),"primary",async()=>{
-    go.disabled=true;
-    try{
-      await api("restore",{code:input.value.trim()});closeModal();resetLocal();await refresh()
-    }catch(e){if($("modal").open)msg.textContent=errorText(e);else notify(errorText(e))}
-    finally{go.disabled=false}
-  });
-  openModal(t("restore"),el("p",t("restoreHint")),input,msg,go)
-};
-function resetLocal(){
-  consent=null;session=0;topic="all";skipSet.clear();notify();
-  info.mine=[];info.speaker="";active=null;render()
-}
-$("forget").onclick=async()=>{
-  if(!confirm(t("leave")))return;
-  try{await api("forget",{});resetLocal();await refresh()}catch(e){notify(errorText(e))}
-};
+$("statusFilter").onchange=showProfile;
+$("account").onclick=editAccount;
+$("refresh").onclick=syncDashboard;
+$("editGoal").onclick=editAccount;
 function navigate(){
   let to=activePage();
   if(to===page)return;
@@ -329,7 +320,9 @@ function navigate(){
   }
   if(phase==="recording"||phase==="pending")recorder.cancel("");
   cleanClip();controls("idle");$$("audio").forEach(a=>a.pause());
-  page=to;notify();render();window.scrollTo(0,0)
+  if($("modal").open)closeModal();
+  page=to;notify();render();window.scrollTo(0,0);
+  if(info.profile&&["dashboard","mine"].includes(page))syncDashboard()
 }
 window.addEventListener("hashchange",navigate);
 document.addEventListener("visibilitychange",()=>{
@@ -341,6 +334,15 @@ document.addEventListener("visibilitychange",()=>{
 window.addEventListener("pagehide",()=>{recorder?.release();consent=null});
 window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 window.addEventListener("beforeunload",e=>{if(phase!=="idle"){e.preventDefault();e.returnValue=""}});
+window.addEventListener("storage",e=>{if(e.key==="zomi-session")leaveStudio()});
+document.addEventListener("visibilitychange",()=>{
+  if(!document.hidden&&info.profile){
+    api("account/status").then(data=>{
+      if(data.alias!==info.speaker)leaveStudio();
+      else if(phase==="idle"&&["dashboard","mine"].includes(page))syncDashboard()
+    }).catch(()=>{})
+  }
+});
 page=activePage();
 refresh().catch(e=>{
   notify(errorText(e));$("note").append(" ",button(t("refresh"),"link",()=>location.reload()))

@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
+import accounts
 from audio_io import AudioIssue, MAX_BYTES, prepare, wav
 from prompts import parse_csv
 
@@ -38,6 +39,7 @@ QUOTA = int(os.getenv("MAX_AUDIO_MB", "4096")) * 1024 * 1024
 POLICY = "ctd-open-1"
 STAFF_TTL = 8*3600
 SESSION = "__Host-voice" if SECURE else "voice"
+ACCOUNT = "__Host-volunteer" if SECURE else "volunteer"
 TEAM = "__Host-staff" if SECURE else "staff"
 EXPORT_LOCK = threading.Lock()
 SCHEMA = """
@@ -105,9 +107,10 @@ def boot():
     with db() as c:
         c.commit()
         c.execute("PRAGMA journal_mode=WAL")
-        c.executescript(SCHEMA)
+        c.executescript(SCHEMA + accounts.SCHEMA)
     with db(True) as c:
         c.execute("DELETE FROM sessions")
+        c.execute("DELETE FROM volunteer_sessions WHERE expires<=?",(now(),))
         if c.execute("SELECT COUNT(*) FROM prompts").fetchone()[0] == 0:
             seed = parse_csv((ROOT/"prompts.csv").read_text(encoding="utf-8"))
             c.executemany("INSERT INTO prompts(topic,word,text,goal) VALUES(?,?,?,?)", seed)
@@ -120,6 +123,11 @@ async def lifespan(_app):
 
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+@app.get("/static/index.html")
+@app.get("/static/login.html")
+def static_entry():
+    return Response(status_code=303, headers={"Location": "/"})
+
 app.mount("/static", StaticFiles(directory=SITE), name="static")
 buckets, limits_lock = {}, threading.Lock()
 
@@ -153,19 +161,23 @@ async def boundary(req: Request, call_next):
     if req.url.path.startswith("/api/") and not allow(req,"all",600):
         return JSONResponse({"detail":"rate"},429)
     resp = await call_next(req)
+    can_record = getattr(req.state,"can_record", False)
     resp.headers.update({
         "Cache-Control":"no-store",
         "X-Content-Type-Options":"nosniff",
         "Referrer-Policy":"no-referrer",
-        "Permissions-Policy":"microphone=(self), camera=(), geolocation=()",
+        "Permissions-Policy":("microphone=(self)" if can_record else "microphone=()") + ", camera=(), geolocation=()",
         "Content-Security-Policy":"default-src 'self'; media-src 'self' blob:; script-src 'self'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
     })
     return resp
 
 
 @app.get("/")
-def page():
-    return FileResponse(SITE/"index.html")
+def page(req: Request):
+    with db() as c:
+        signed_in = accounts.current(c, token(req), required=False)
+    req.state.can_record = bool(signed_in)
+    return FileResponse(SITE/("index.html" if signed_in else "login.html"))
 
 
 @app.get("/team")
@@ -206,13 +218,6 @@ def cookie(res, name, secret, age=365*86400):
     res.set_cookie(name,secret,max_age=age,httponly=True,secure=SECURE,samesite="strict",path="/")
 
 
-def guest(req):
-    secret=req.cookies.get(SESSION,"")
-    if not re.fullmatch(r"[a-zA-Z0-9_-]{43}", secret):
-        fail("cookies",401)
-    return secret
-
-
 def role(req, admin=False):
     token = req.cookies.get(TEAM,"")
     if not token:
@@ -236,51 +241,118 @@ def catalogue(c, staff=False):
     return [dict(r) for r in rows]
 
 
-@app.get("/api/state")
-def state(req: Request, response: Response):
-    secret = req.cookies.get(SESSION, "")
-    if not re.fullmatch(r"[a-zA-Z0-9_-]{43}",secret):
-        secret = secrets.token_urlsafe(32)
-        cookie(response,SESSION,secret)
+def token(req):
+    return req.cookies.get(ACCOUNT, "")
+
+
+def volunteer(c, req):
+    user = accounts.current(c, token(req))
+    # A second tab may have switched users since this page loaded.
+    if req.headers.get("x-speaker", user["alias"]) != user["alias"]:
+        fail("signin", 401)
+    return user
+
+
+@app.get("/api/account/status")
+def account_status(req: Request):
     with db() as c:
-        member=c.execute("SELECT * FROM speakers WHERE credential=?",(digest(secret),)).fetchone()
-        mine=[]
-        if member:
-            mine=[dict(r) for r in c.execute("""SELECT c.id,c.prompt,c.status,c.policy,c.tts,c.created,c.seconds,
-                    c.reason,p.text,p.word FROM clips c JOIN prompts p ON c.prompt=p.id WHERE c.speaker=?
-                    ORDER BY c.created DESC,c.rowid DESC""",(member["id"],))]
-        prompts=catalogue(c)
-    return {"items":prompts, "mine":mine, "speaker":member["alias"] if member else "",
-            "contact":CONTACT, "policy":POLICY}
+        user = accounts.current(c, token(req), required=False)
+        return {"alias": user["alias"] if user else None, "contact": CONTACT,
+                "legacy": bool(accounts.legacy(c, req.cookies.get(SESSION, "")))}
 
 
-@app.post("/api/code")
-def my_code(req: Request):
-    secret=guest(req)
+def account_action(req, response, action, data):
+    if action == "logout":
+        with db(True) as c:
+            c.execute("DELETE FROM volunteer_sessions WHERE token=?", (digest(token(req)),))
+        cookie(response, ACCOUNT, "", 0)
+        return {"ok": True}
+
+    if action == "profile":
+        name, goal = accounts.volunteer_name(data), data.get("goal")
+        if type(goal) is not int or goal not in (3, 5, 10, 15, 20):
+            fail("input")
+        with db(True) as c:
+            member = volunteer(c, req)
+            c.execute("UPDATE accounts SET name=?, goal=? WHERE speaker=?", (name, goal, member["speaker"]))
+        return {"ok": True}
+
+    if action == "password":
+        with db() as c:
+            member = volunteer(c, req)
+            old = c.execute("SELECT password_hash FROM accounts WHERE speaker=?", (member["speaker"],)).fetchone()[0]
+        accounts.verify(accounts.field(data, "current"), old)
+        encoded = accounts.password_hash(data)
+        with db(True) as c:
+            user = volunteer(c, req)
+            recovery = accounts.rotate(c, user["speaker"], encoded)
+            issued = accounts.issue(c, user["speaker"], token(req))
+        cookie(response, ACCOUNT, issued, accounts.LIFETIME)
+        return {"recovery": recovery}
+
+    username = accounts.handle(data)
+    if action == "register":
+        name = accounts.volunteer_name(data)
+        if data.get("adult") is not True:
+            fail("adultRequired")
+        previous = accounts.field(data, "legacy").strip()
+        if data.get("fromBrowser") is True:
+            previous = req.cookies.get(SESSION, "")
+            if not previous:
+                fail("legacyError")
+        encoded = accounts.password_hash(data)
+        with db(True) as c:
+            _, recovery = accounts.register(c, username, name, encoded, previous)
+        if previous and previous == req.cookies.get(SESSION):
+            cookie(response, SESSION, "", 0)
+        return {"recovery": recovery}
+
+    if action == "recover":
+        key = digest(accounts.field(data, "recovery").strip())
+        encoded = accounts.password_hash(data)
+        with db(True) as c:
+            row = c.execute("SELECT speaker FROM accounts WHERE username=? AND recovery_hash=?",
+                            (username, key)).fetchone()
+            if not row:
+                fail("recoveryError", 400)
+            code = accounts.rotate(c, row["speaker"], encoded)
+        return {"recovery": code}
+
     with db() as c:
-        if not c.execute("SELECT 1 FROM speakers WHERE credential=?",(digest(secret),)).fetchone():
-            fail("missing",404)
-    return {"code":secret}
+        row = c.execute("SELECT speaker,password_hash FROM accounts WHERE username=?", (username,)).fetchone()
+    accounts.verify(accounts.field(data, "password"), row["password_hash"] if row else None)
+    with db(True) as c:
+        # Avoid issuing a stale session if the password changed during verification.
+        if not c.execute("SELECT 1 FROM accounts WHERE speaker=? AND password_hash=?",
+                         (row["speaker"],row["password_hash"])).fetchone():
+            fail("credentials", 401)
+        issued = accounts.issue(c, row["speaker"], token(req))
+    cookie(response, ACCOUNT, issued, accounts.LIFETIME)
+    return {"ok": True}
 
 
-@app.post("/api/restore")
-async def restore(req: Request, response: Response):
-    if not allow(req,"restore",10,300):
+@app.post("/api/account/{action}")
+async def manage_account(action: str, req: Request, response: Response):
+    limits = {"register": 12, "login": 20, "recover": 8, "password": 8, "profile": 30, "logout": 50}
+    if action not in limits:
+        fail("missing",404)
+    if not allow(req, "account-" + action, limits[action], 300):
         fail("rate",429)
-    key=(await fields(req)).get("code")
-    if not isinstance(key,str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}",key):
-        fail("invalid_code")
+    data = await fields(req)
+    return await run_in_threadpool(account_action, req, response, action, data)
+
+
+@app.get("/api/state")
+def state(req: Request):
     with db() as c:
-        if not c.execute("SELECT 1 FROM speakers WHERE credential=?",(digest(key),)).fetchone():
-            fail("invalid_code")
-    cookie(response,SESSION,key)
-    return {"ok":True}
-
-
-@app.post("/api/forget")
-def forget(response: Response):
-    cookie(response,SESSION,secrets.token_urlsafe(32))
-    return {"ok":True}
+        member = volunteer(c, req)
+        mine = [dict(r) for r in c.execute("""SELECT c.id,c.prompt,c.status,c.policy,c.tts,c.created,c.seconds,
+                    c.reason,p.text,p.word,p.topic FROM clips c JOIN prompts p ON c.prompt=p.id WHERE c.speaker=?
+                    ORDER BY c.created DESC,c.rowid DESC""", (member["speaker"],))]
+        prompts = catalogue(c)
+    return {"items": prompts, "mine": mine, "speaker": member["alias"],
+            "profile": {k: member[k] for k in ("username","name","goal","created")},
+            "contact": CONTACT, "policy": POLICY}
 
 
 @app.post("/api/report/{pid}")
@@ -291,9 +363,10 @@ async def flag(pid:int, req:Request):
     if kind not in ("spelling","unnatural","privacy"):
         fail("input")
     with db(True) as c:
+        member = volunteer(c, req)
         if not c.execute("SELECT 1 FROM prompts WHERE id=? AND active=1",(pid,)).fetchone():
             fail("changed",409)
-        c.execute("INSERT OR IGNORE INTO flags VALUES(?,?,?)",(pid,digest(guest(req)),kind))
+        c.execute("INSERT OR IGNORE INTO flags VALUES(?,?,?)",(pid,digest(member["alias"]),kind))
     return {"ok":True}
 
 
@@ -304,23 +377,14 @@ def submit_approved_format(pid, secret, body, wants_tts):
         fail(str(e),422)
     fingerprint = digest(pcm)
     with db(True) as c:
-        key = digest(secret)
-        member = c.execute("SELECT * FROM speakers WHERE credential=?",(key,)).fetchone()
-        if not member:
-            n=c.execute("SELECT COUNT(*) FROM speakers").fetchone()[0]
-            fold={1:"validation",2:"test"}.get(n%10,"train")
-            alias="zo_"+secrets.token_hex(6)
-            speaker=c.execute("INSERT INTO speakers(alias,credential,fold,joined) VALUES(?,?,?,?)",
-                              (alias,key,fold,now())).lastrowid
-        else:
-            speaker=member["id"]
+        speaker = accounts.current(c, secret)["speaker"]
         p=c.execute("SELECT * FROM prompts WHERE id=? AND active=1",(pid,)).fetchone()
         if not p:
             fail("changed",409)
         prior=c.execute("SELECT id,status,digest FROM clips WHERE speaker=? AND prompt=?",(speaker,pid)).fetchone()
         if prior and prior["status"]!="retry":
             if prior["digest"]==fingerprint:
-                return {"id":prior["id"]}
+                return {"id":prior["id"], "seconds":seconds}
             fail("duplicate",409)
         if c.execute("SELECT COUNT(*) FROM clips WHERE prompt=? AND status!='retry'", (pid,)).fetchone()[0]>=p["goal"]:
             fail("full",409)
@@ -335,12 +399,14 @@ def submit_approved_format(pid, secret, body, wants_tts):
                      VALUES(?,?,?,'waiting',?,?,?,?,?,?,?,?)""",
                      (uid,pid,speaker,now(),POLICY,int(wants_tts),int(clean),sr,seconds,len(pcm),fingerprint))
         c.execute("INSERT INTO audio VALUES(?,?)",(uid,pcm))
-    return {"id":uid}
+    return {"id":uid, "seconds":seconds}
 
 
 @app.post("/api/clips/{pid}")
 async def submit(pid:int, req:Request):
-    secret=guest(req)
+    with db() as c:
+        volunteer(c, req)
+    secret=token(req)
     if not allow(req,"uploads",80,300):
         fail("rate",429)
     if req.headers.get("content-type","").split(";")[0]!="audio/wav":
@@ -351,11 +417,12 @@ async def submit(pid:int, req:Request):
     return await run_in_threadpool(submit_approved_format,pid,secret,data,req.headers.get("x-tts")=="yes")
 
 
-def get_audio(uid, credential=None):
+def get_audio(uid, req=None):
     with db() as c:
+        speaker = volunteer(c,req)["speaker"] if req is not None else None
         row=c.execute("""SELECT a.pcm,c.rate FROM clips c JOIN audio a ON a.id=c.id
-            JOIN speakers s ON c.speaker=s.id WHERE c.id=? AND (? IS NULL OR s.credential=?)""",
-            (uid,credential,credential)).fetchone()
+            WHERE c.id=? AND (? IS NULL OR c.speaker=?)""",
+            (uid,speaker,speaker)).fetchone()
     if not row:
         fail("missing",404)
     return Response(wav(row["pcm"],row["rate"],row["rate"]),media_type="audio/wav")
@@ -363,14 +430,14 @@ def get_audio(uid, credential=None):
 
 @app.get("/api/mine/{uid}")
 def personal_audio(uid:str,req:Request):
-    return get_audio(uid,digest(guest(req)))
+    return get_audio(uid,req)
 
 
 @app.delete("/api/mine/{uid}")
 def withdraw(uid:str,req:Request):
     with db(True) as c:
-        hit=c.execute("""DELETE FROM clips WHERE id=? AND speaker=(
-           SELECT id FROM speakers WHERE credential=?)""",(uid,digest(guest(req))))
+        speaker = volunteer(c,req)["speaker"]
+        hit = c.execute("DELETE FROM clips WHERE id=? AND speaker=?", (uid,speaker))
         if not hit.rowcount:
             fail("missing",404)
     return {"ok":True}
@@ -400,6 +467,21 @@ def logout(req: Request, response: Response):
         c.execute("DELETE FROM sessions WHERE token=?",(digest(req.cookies.get(TEAM,"")),))
     cookie(response,TEAM,"",0)
     return {"ok":True}
+
+
+@app.get("/api/team/volunteers")
+def roster(req: Request, after:int=0):
+    role(req,True)
+    with db() as c:
+        rows = [dict(r) for r in c.execute("""SELECT a.speaker AS seq, a.name, s.alias, a.created,
+            COUNT(k.id) AS submitted,
+            SUM(CASE WHEN k.status IN ('stt','both') THEN 1 ELSE 0 END) AS approved,
+            SUM(CASE WHEN k.status='waiting' THEN 1 ELSE 0 END) AS waiting,
+            SUM(CASE WHEN k.status='retry' THEN 1 ELSE 0 END) AS retakes
+            FROM accounts a JOIN speakers s ON a.speaker=s.id LEFT JOIN clips k ON k.speaker=a.speaker
+            WHERE a.speaker>? GROUP BY a.speaker ORDER BY a.speaker LIMIT 51""", (after,))]
+        total = c.execute("SELECT COUNT(*) FROM accounts").fetchone()[0]
+    return {"people": rows[:50], "total": total, "more": len(rows)>50}
 
 
 @app.get("/api/team/overview")

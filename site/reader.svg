@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 390" fill="none">
+<defs>
+<linearGradient id="hair" x2=".5" y2="1"><stop stop-color="#223f42"/><stop offset="1" stop-color="#102c30"/></linearGradient>
+<linearGradient id="blouse" x1="0" x2="1" y2=".3"><stop stop-color="#923631"/><stop offset=".7" stop-color="#cc4d36"/><stop offset="1" stop-color="#f18150"/></linearGradient>
+<linearGradient id="light" x2="1" y2=".4"><stop stop-color="#c66847"/><stop offset="1" stop-color="#f4ad72"/></linearGradient>
+<pattern id="cloth" patternUnits="userSpaceOnUse" width="40" height="52" patternTransform="rotate(16)">
+<path fill="#143c40" d="M0 0h40v52H0z"/><path d="M0 2h40M0 49h40" stroke="#f6c279" stroke-width="2"/>
+<path d="M0 7h40M0 44h40" stroke="#c95339" stroke-width="4"/>
+<path d="m0 25 20-14 20 14-20 15z" fill="#e79153"/><path d="m5 25 15-10 15 10-15 10Z" fill="#aa392b"/>
+<path d="m13 25 7-5 7 5-7 5zM-5 25l5-4 5 4-5 4zm40 0 5-4 5 4-5 4z" fill="#f8da96"/>
+</pattern>
+</defs>
+<!-- Ponytail and windblown strands -->
+<path d="M210 179q-51-49-73 2c-12 28-23 40-60 38 22 10 44 10 58 3-14 25-53 40-101 25 18 22 76 33 112 24q-25 28-55 21c36 27 116-2 117-57Z" fill="url(#hair)"/>
+<path d="M158 165c-32 15-37 64-90 38m116 49q-41 58-117 30" stroke="#1d3939" stroke-width="3"/>
+<path d="M169 182q20-1 35 24l-8 22q-4-23-31-30Z" fill="#e3ab4e"/>
+<!-- Neck, profile and hair -->
+<path d="M224 213q6 48-22 56l58 53 34-32q-24-19-17-52Z" fill="#d58055"/>
+<path d="M270 278q-27-13-42-57l53 10z" fill="#aa503a"/>
+<path d="M235 207q-38-64 16-82c42-14 78 10 78 43l1 14q0 6 12 16c6 5 3 9-8 10l-2 9-5 2 4 5-6 6q1 18-10 19c-21 1-46-7-61-22Z" fill="url(#light)"/>
+<path d="M318 141c-16 22-34 27-41 46l-12 15-15-11-7 18 3 15-20 25c-38-13-49-40-46-80 4-59 57-90 111-70 38 13 47 47 38 67q-2-17-11-25Z" fill="url(#hair)"/>
+<path d="M313 130q-14 33-58 47m67-41q-10 14-6 32" stroke="#14373a" stroke-width="4"/>
+<path d="M217 130q34-36 75-18m-91 38q16-33 48-43m-63 70q3-57 56-77" stroke="#50716d" stroke-width="3" stroke-linecap="round" opacity=".52"/>
+<path d="M267 193q-9-18-20-7c-9 11 2 29 18 27" fill="#e29262"/>
+<path d="M251 196q3-9 9 1l-4 5" stroke="#aa513a" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="258" cy="211" r="4.5" fill="#fce0a1"/><path d="M258 215q-6 7 0 13 7-7 0-13Z" fill="#fbbe62"/>
+<path d="M300 174q13-9 22 0-15-3-22 3Z" fill="#46352d"/>
+<path d="M305 185q8-5 13-1l6-1q-7 7-19 2" fill="#102d30"/><ellipse cx="315" cy="186" rx="2.7" ry="3.6" fill="#112d30"/>
+<path d="M312 218q9 0 16-3l4 2-5 3 3 3q-11 2-18-5Z" fill="#a14134"/>
+<path d="m316 219 12 1" stroke="#612f29" stroke-width="1.4"/>
+<ellipse cx="296" cy="204" rx="13" ry="7" fill="#df7652" opacity=".5"/>
+<!-- Woven shoulder wrap -->
+<path d="M98 390q10-85 106-130l65 22 60 108Z" fill="url(#blouse)"/>
+<path d="M201 247q-35 10-56 33l-38 110h95q5-86 17-106l-7-33Z" fill="url(#cloth)"/>
+<path d="M204 242q30 9 76 23l10 38-99-34Z" fill="#103b3d"/>
+<path d="m201 250 82 26m-85-17 87 27" stroke="#f1c67c" stroke-width="3"/>
+<path d="M191 390q10-92 40-107c37-19 67 35 84 65l23 42Z" fill="url(#blouse)"/>
+<path d="M203 390q7-50 28-69l-9 48 11 21" fill="#a6362c"/>
+<!-- Hand holding a phone -->
+<path d="M386 299c7-16-7-26-4-49l6-22c2-6 11-6 11 1l-2 24 14-4 24-18q10-3 8 7l-10 24q-3 13-23 29l-6 19Z" fill="url(#light)"/>
+<g transform="translate(403 171) rotate(14)">
+<rect width="43" height="91" rx="7" fill="#0e3034"/><rect x="4" width="39" height="91" rx="6" fill="#2d5654"/>
+<rect x="8" y="5" width="15" height="23" rx="5" fill="#143c3d"/><circle cx="15.5" cy="12" r="4" fill="#071d21"/><circle cx="15.5" cy="21" r="3.6" fill="#0a2628"/>
+</g>
+<path d="M441 217q4-7-2-10-5-3-12 5l-13 11q-4 5 1 9l17-8-19 12q-4 6 1 9l15-6-14 10q-5 6 1 8l13-6 8-11q5-3 3-11 6-8 1-12Z" fill="#f2a36b"/>
+<path d="m414 233 22-13m-21 26 18-11" stroke="#c06a47" stroke-width="2"/>
+<path d="M267 347q18 1 58 1l47-65 41 17-30 90H253Z" fill="#d65838"/>
+<path d="M372 283l41 17-13 39-49-22Z" fill="url(#cloth)"/>
+<path d="M264 352q41 19 58 16l51-30-21 52h-76Z" fill="#ad3c30"/>
+<!-- Spoken sound -->
+<g stroke="#0b635a" stroke-width="4" stroke-linecap="round"><path d="M352 212v5m8-12v19m8-30v39m8-25v11m8-21v26"/></g>
+</svg>

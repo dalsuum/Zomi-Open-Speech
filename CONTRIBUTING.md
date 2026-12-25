@@ -2,11 +2,15 @@
 
 ## Read a sentence
 
-1. Open the project's deployed address. Select English or မြန်မာ. If you have contributed from another device, use **My voice → Restore profile** with your private code. A shared device needs a separate profile for each speaker.
+1. Open the project's deployed address. Select English or မြန်မာ. Choose **Create a volunteer account**. Enter your name, an available username and a password of at least 15 characters. Save your username and recovery code privately, then sign in. People sharing a device should sign out between speakers.
 2. In **Record**, the underlined word is the collection target. Read the **whole sentence** once, without adding your name or emphasizing the target. In **Word list** you can select a topic or search for a word.
 3. Find a quiet place. Hold the microphone about a handspan away. Tap the microphone, allow access, wait for the recording indicator, speak and tap stop. The maximum is 14 seconds.
 4. Listen through the clip. Retake if you miss a word, hear background music or catch another person speaking. Before submitting, read [how your recording may be used](DATA.md). You can practice locally without sharing.
-5. Check **My voice** for review status, retake requests or removal. Save the recovery code privately. Don't clear your cookies first. Each group of five submissions is a small session milestone, never a limit.
+5. Check **My voice** for review status, retake requests or removal. Select your initials at the top to change your name, daily goal or password, or sign out. Use **Forgot password?** with your username and recovery code. A reset consumes that code, generates a replacement and signs out all sessions. There is no email reset.
+
+**Earlier recordings.** When you register, expand **Recorded here before accounts?** and select the earlier profile on this browser only if it belongs to you. If you switched devices, use your old 43-character code instead. This is a one-time link and preserves your speaker ID. A new account without this selection starts empty. For help contact the project privately. Never send credentials or recovery codes.
+
+**Progress.** The dashboard groups your current recordings by the local date on your device. A submission can be approved, waiting for review or awaiting a retake. The daily goal, activity graph and total audio count retained clips only. Withdrawn or rejected audio does not contribute. A replacement updates the same prompt. The daily goal never limits contributions.
 
 ## Check the language
 

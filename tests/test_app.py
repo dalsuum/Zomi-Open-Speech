@@ -2,6 +2,10 @@
 import csv
 import io
 import tempfile
+import sqlite3
+import subprocess
+import sys
+import os
 import unittest
 import wave
 import zipfile
@@ -13,6 +17,8 @@ from fastapi.testclient import TestClient
 
 import audio_io
 import server
+import accounts
+import secrets
 from prompts import parse_csv
 
 ORIGIN="http://127.0.0.1:8000"
@@ -47,14 +53,23 @@ class App(unittest.TestCase):
         settings.start()
         self.addCleanup(settings.stop)
         server.boot()
+        self.next_user=0
         self.a=self.client()
-        self.team=self.client()
+        self.team=self.client(False)
         self.assertEqual(self.team.post("/api/team/login",json={"key":KEY}).status_code,200)
 
-    def client(self):
+    def client(self,registered=True):
         c=TestClient(server.app,base_url=ORIGIN,headers=HEAD)
         self.addCleanup(c.close)
-        self.assertEqual(c.get("/api/state").status_code,200)
+        if registered:
+            self.next_user+=1
+            c.auth_data = dict(username="reader"+str(self.next_user),name="Volunteer "+str(self.next_user),
+                               password="long example test password",adult=True)
+            created=c.post("/api/account/register",json=c.auth_data)
+            self.assertEqual(created.status_code,200,created.text)
+            c.recovery=created.json()["recovery"]
+            self.assertEqual(c.post("/api/account/login",json=c.auth_data).status_code,200)
+            self.assertEqual(c.get("/api/state").status_code,200)
         return c
 
     @staticmethod
@@ -77,7 +92,7 @@ class App(unittest.TestCase):
         for path in ["/","/team","/healthz","/static/hills.svg","/static/app.js","/static/capture-worklet.js"]:
             r=self.a.get(path)
             self.assertEqual(r.status_code,200)
-            self.assertIn("microphone=(self)",r.headers["permissions-policy"])
+            self.assertIn("microphone=(self)" if path=="/" else "microphone=()",r.headers["permissions-policy"])
         info=self.a.get("/api/state").json()
         self.assertEqual(len(info["items"]),80)
         self.assertEqual(sum(x["goal"] for x in info["items"]),400)
@@ -116,12 +131,13 @@ class App(unittest.TestCase):
         self.assertEqual(stranger.get("/api/mine/"+uid).status_code,404)
         self.assertNotIn(uid,stranger.get("/api/state").text)
         self.assertEqual(stranger.delete("/api/mine/"+uid).status_code,404)
-        self.assertEqual(stranger.post("/api/restore",json={"code":"bad"}).status_code,400)
-        key=self.a.post("/api/code").json()["code"]
-        self.assertEqual(stranger.post("/api/restore",json={"code":key}).status_code,200)
+        self.assertEqual(stranger.post("/api/restore",json={"code":"bad"}).status_code,404)
+        self.assertEqual(stranger.post("/api/account/login",json=self.a.auth_data).status_code,200)
         self.assertEqual(stranger.get("/api/mine/"+uid).status_code,200)
-        self.assertEqual(stranger.post("/api/forget").status_code,200)
-        self.assertEqual(stranger.get("/api/mine/"+uid).status_code,404)
+        old=stranger.cookies[server.ACCOUNT]
+        self.assertEqual(stranger.post("/api/account/logout",json={}).status_code,200)
+        self.assertEqual(stranger.get("/api/mine/"+uid).status_code,401)
+        self.assertEqual(stranger.get("/api/state",headers={"cookie":server.ACCOUNT+"="+old}).status_code,401)
         self.assertEqual(self.team.get("/api/team/hear/"+uid).status_code,200)
 
     def test_counts_and_idempotency(self):
@@ -198,7 +214,7 @@ class App(unittest.TestCase):
         for uid in (u1,u2,u3):
             self.assertEqual(self.decision(uid,"both").status_code,200)
         alias=self.a.get("/api/state").json()["speaker"]
-        receipt=self.a.post("/api/code").json()["code"]
+        receipt=self.a.recovery
         for task,rate,total in [("stt",16000,3),("tts?voice="+alias,22050,1)]:
             out=self.team.get("/api/team/export/"+task)
             self.assertEqual(out.status_code,200)
@@ -211,6 +227,8 @@ class App(unittest.TestCase):
                 for path in csvs:
                     r=list(csv.DictReader(io.StringIO(z.read(path).decode())))
                     self.assertEqual(len(r),1)
+                    self.assertNotIn("Volunteer",str(r))
+                    self.assertNotIn("reader1",str(r))
                     self.assertEqual(r[0]["text"],"Na dam hiam?")
                     if total==1:self.assertEqual(r[0]["speaker_id"],alias)
                     name=path.split("/")[0]+"/"+r[0]["file_name"]
@@ -223,15 +241,151 @@ class App(unittest.TestCase):
     def test_quota(self):
         with patch.object(server,"QUOTA",1024),patch.object(server,"prepare",side_effect=fake_pass):
             self.assertEqual(self.submit(self.a).status_code,507)
-        self.assertEqual(self.a.get("/api/state").json()["speaker"],"")
+        self.assertEqual(self.a.get("/api/state").json()["mine"],[])
 
     def test_cookie_defaults(self):
         with patch.multiple(server,ORIGIN="https://voice.example.org",SECURE=True):
             with TestClient(server.app,base_url="https://voice.example.org") as c:
-                r=c.get("/api/state")
+                r=c.post("/api/account/login",json=self.a.auth_data,headers={**HEAD,"Origin":"https://voice.example.org"})
                 cookie=r.headers["set-cookie"].lower()
                 for flag in ("secure","httponly","samesite=strict"):
                     self.assertIn(flag,cookie)
+
+
+
+    def test_authentication_gate(self):
+        visitor=self.client(False)
+        self.assertIn('id="authForm"',visitor.get("/").text)
+        self.assertIn("microphone=()",visitor.get("/").headers["permissions-policy"])
+        self.assertNotIn('id="capture"',visitor.get("/").text)
+        self.assertIn('id="dashboard"',self.a.get("/").text)
+        self.assertEqual(visitor.get("/static/index.html",follow_redirects=False).status_code,303)
+        for path in ["/api/state","/api/mine/unknown","/api/team/volunteers"]:
+            self.assertEqual(visitor.get(path).status_code,401)
+        self.assertEqual(self.submit(visitor).status_code,401)
+        self.assertEqual(visitor.delete("/api/mine/dummy").status_code,401)
+        self.assertEqual(visitor.post("/api/report/1",json={"reason":"spelling"}).status_code,401)
+        self.assertEqual(self.submit(self.team).status_code,401)
+        self.assertEqual(visitor.post("/api/code",json={}).status_code,404)
+        self.assertEqual(self.a.get("/api/state",headers={"x-speaker":"different"}).status_code,401)
+        with server.db(True) as c:
+            c.execute("UPDATE volunteer_sessions SET expires=0")
+        self.assertEqual(self.submit(self.a).status_code,401)
+
+    def test_registration_and_profile(self):
+        user=self.client(False)
+        register="/api/account/register"
+        data=self.a.auth_data
+        for bad in [dict(name=" "),dict(name="x<a>"),dict(password="short"),dict(username="*"),dict(adult=False)]:
+            self.assertEqual(user.post(register,json={**data,**bad}).status_code,400)
+        self.assertEqual(user.post(register,json={**data,"username":"READER1"}).status_code,409)
+        for key in ["wrong","no_such_user"]:
+            self.assertEqual(user.post("/api/account/login",json={"username":key,"password":key}).status_code,401)
+        self.assertEqual(user.post("/api/account/login",json=data,headers={"Origin":"https://other.invalid"}).status_code,403)
+        self.assertEqual(user.post("/api/account/login",json={**data,"username":"READER1"}).status_code,200)
+        self.assertEqual(user.post("/api/account/profile",json={"name":"မြတ်", "goal":10}).status_code,200)
+        info=self.a.get("/api/state").json()
+        self.assertEqual(info["profile"]["name"],"မြတ်")
+        self.assertEqual(info["profile"]["goal"],10)
+        self.assertNotIn("password",str(info))
+        with server.db() as c:
+            row=c.execute("SELECT * FROM accounts").fetchone()
+            self.assertNotIn(data["password"],str(dict(row)))
+            self.assertNotIn(self.a.recovery,str(dict(row)))
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM speakers").fetchone()[0],1)
+
+    def test_password_change_and_recovery(self):
+        visitor=self.client(False)
+        self.assertEqual(visitor.post("/api/account/login",json=self.a.auth_data).status_code,200)
+        change={"current":"wrong","password":"a new passphrase for testing"}
+        self.assertEqual(self.a.post("/api/account/password",json=change).status_code,401)
+        change["current"]=self.a.auth_data["password"]
+        result=self.a.post("/api/account/password",json=change)
+        self.assertEqual(result.status_code,200)
+        self.assertEqual(visitor.get("/api/state").status_code,401)
+        self.assertEqual(self.a.get("/api/state").status_code,200)
+        reset={"recovery":self.a.recovery,"username":"reader1","password":"my replacement test password"}
+        self.assertEqual(visitor.post("/api/account/recover",json=reset).status_code,400)
+        reset["recovery"]=result.json()["recovery"]
+        self.assertEqual(visitor.post("/api/account/recover",json=reset).status_code,200)
+        self.assertEqual(visitor.post("/api/account/recover",json=reset).status_code,400)
+        self.assertEqual(self.a.get("/api/state").status_code,401)
+        self.assertEqual(visitor.post("/api/account/login",json=self.a.auth_data).status_code,401)
+        self.assertEqual(visitor.post("/api/account/login",json=reset).status_code,200)
+
+    def test_name_only_in_admin_roster(self):
+        self.add()
+        self.a.post("/api/team/login",json={"key":REVIEW})
+        self.assertEqual(self.a.get("/api/team/volunteers").status_code,403)
+        self.assertNotIn("Volunteer 1",self.a.get("/api/team/overview").text)
+        people=self.team.get("/api/team/volunteers").json()["people"]
+        self.assertEqual(people[0]["name"],"Volunteer 1")
+        self.assertEqual(people[0]["waiting"],1)
+        self.assertNotIn("username",people[0])
+
+    def test_saved_code_claim_without_old_cookie(self):
+        code=secrets.token_urlsafe(32)
+        with server.db(True) as c:
+            c.execute("INSERT INTO speakers(alias,credential,fold,joined) VALUES(?,?,?,?)",
+                      ("zo_000000000001",server.digest(code),"train",server.now()))
+        visitor=self.client(False)
+        data=dict(self.a.auth_data,legacy=code)
+        # A registration conflict must roll back the claim.
+        self.assertEqual(visitor.post("/api/account/register",json=data).status_code,409)
+        data["username"]="newusername"
+        self.assertEqual(visitor.post("/api/account/register",json=data).status_code,200)
+        self.assertEqual(visitor.get("/api/state").status_code,401)
+        self.assertEqual(visitor.post("/api/account/login",json=data).status_code,200)
+        self.assertEqual(visitor.get("/api/state").json()["speaker"],"zo_000000000001")
+        for i in range(8):
+            self.assertEqual(visitor.post("/api/account/recover",json={"username":data["username"],"password":"x"}).status_code,400)
+        self.assertEqual(visitor.post("/api/account/recover",json={}).status_code,429)
+
+    def test_backup_keeps_accounts_without_live_sessions(self):
+        uid=self.add()
+        server.boot()
+        self.assertEqual(self.a.get("/api/state").json()["mine"][0]["id"],uid)
+        self.assertEqual(self.team.post("/api/team/login",json={"key":KEY}).status_code,200)
+        with tempfile.TemporaryDirectory() as tmp:
+            source=Path(tmp)/"community.sqlite3"
+            with sqlite3.connect(server.DB) as db, sqlite3.connect(source) as dest:
+                db.backup(dest)
+            result=subprocess.run([sys.executable, str(server.ROOT/"ops"/"backup.py")],
+                                  env=dict(os.environ,DATA_DIR=tmp),stdout=subprocess.PIPE,check=True)
+            snapshot=Path(tmp)/"check.sqlite3"
+            snapshot.write_bytes(result.stdout)
+            with sqlite3.connect(snapshot) as check:
+                self.assertEqual(check.execute("SELECT COUNT(*) FROM sessions").fetchone()[0],0)
+                self.assertEqual(check.execute("SELECT COUNT(*) FROM volunteer_sessions").fetchone()[0],0)
+                self.assertEqual(check.execute("SELECT name FROM accounts").fetchone()[0],"Volunteer 1")
+                self.assertEqual(check.execute("SELECT id FROM audio").fetchone()[0],uid)
+                self.assertFalse(check.execute("PRAGMA foreign_key_check").fetchall())
+            self.assertEqual(self.a.get("/api/state").status_code,200)
+
+    def test_upgrade_preserves_identity_and_old_clips(self):
+        uid=self.add()
+        old_cookie=secrets.token_urlsafe(32)
+        with server.db(True) as c:
+            original=c.execute("SELECT alias,fold FROM speakers").fetchone()
+            c.execute("DROP TABLE volunteer_sessions")
+            c.execute("DROP TABLE accounts")
+            c.execute("UPDATE speakers SET credential=?",(server.digest(old_cookie),))
+        server.boot()
+        self.a.cookies.set(server.SESSION,old_cookie)
+        self.assertTrue(self.a.get("/api/account/status").json()["legacy"])
+        self.assertEqual(self.a.get("/api/state").status_code,401)
+        self.assertEqual(self.submit(self.a,pid=2).status_code,401)
+        data={**self.a.auth_data,"fromBrowser":True}
+        self.assertEqual(self.a.post("/api/account/register",json=data).status_code,200)
+        again={**self.a.auth_data,"username":"another","legacy":old_cookie}
+        self.assertEqual(self.a.post("/api/account/register",json=again).status_code,400)
+        self.a.post("/api/account/login",json=self.a.auth_data)
+        info=self.a.get("/api/state").json()
+        self.assertEqual(info["mine"][0]["id"],uid)
+        self.assertEqual(info["speaker"],original["alias"])
+        self.assertEqual(self.a.get("/api/mine/"+uid).status_code,200)
+        with server.db() as c:
+            self.assertEqual(c.execute("SELECT fold FROM speakers").fetchone()[0],original["fold"])
 
 
 if __name__=="__main__":
