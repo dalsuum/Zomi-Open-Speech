@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 200">
+  <title>Tedim mafala</title>
+  <!-- Compact version of the woven side panel for the volunteer's profile. -->
+  <path fill="#118151" d="M0 0h60v200H0z"/>
+  <path fill="#ffcc32" d="M12 0h36v200H12z"/>
+  <path fill="#cc1930" d="M14 0h32v200H14z"/>
+  <path fill="#ffca2a" d="M24 0h12v200H24z"/>
+  <path fill="#fffdf1" d="M25 0h10v200H25z"/>
+  <path stroke="#17824b" stroke-width="1.2" d="M26 0v200M34 0v200"/>
+  <defs>
+    <g id="threads" stroke-width="1.75">
+      <path stroke="#a92428" d="M0 1h60M0 4.5h60M0 8h60M0 11.5h60"/>
+      <path stroke="#ffcd37" d="M0 2.75h60M0 6.25h60M0 9.75h60M0 13.25h60M0 -0.75h60"/>
+    </g>
+    <path id="arrows" fill="none" stroke-width="2.6" d="M26 0l4 3 4-3M26 4l4 3 4-3M26 8l4 3 4-3M26 12l4 3 4-3M26 16l4 3 4-3"/>
+  </defs>
+  <use href="#threads" y="31"/>
+  <use href="#arrows" y="52" stroke="#cc1930"/>
+  <use href="#arrows" y="90" stroke="#118151"/>
+  <use href="#arrows" y="128" stroke="#cc1930"/>
+  <use href="#threads" y="157"/>
+</svg>

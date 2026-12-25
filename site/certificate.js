@@ -69,13 +69,14 @@ function openCertificate(){
  const {award:a,delivery,email,enabled}=info.certificate;
  const card=el("div",null,"awardCard"),mail=el("div",null,"awardMail");
  if(a){
+   card.classList.add("issued");
    const date=new Date(a.issued*1000).toLocaleDateString(lang?"my-MM":"en-GB",
       {day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
    const name=el("b",a.name);name.dir="auto";
    const download=el("a",t("certPDF"),"primary");
    download.href="/api/certificate/"+encodeURIComponent(a.serial)+".pdf";download.download=a.serial+".pdf";
    card.append(el("small","ZOMI OPEN SPEECH"),el("h3",t("certTitle")),name,el("p",awardCount(a.words)),
-     el("small",date+" · "+a.serial),download)
+     el("small",date),el("small",a.serial,"serial"),download)
  }else{
    const p=recordingProgress(info.items,info.mine);
    card.append(el("h3",progressText(p)),el("p",t("certRule")),el("small",t("certName")));

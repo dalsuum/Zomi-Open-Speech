@@ -11,6 +11,24 @@
 .awardCard h3:lang(my){font-family:inherit;font-size:17px;font-weight:600;line-height:1.8}
 .awardCard>b{display:block;color:#11644e;margin-top:8px;font-size:23px}
 .awardCard .primary{width:auto}
+.awardCard.issued{
+ --band:clamp(16px,4vw,26px);
+ position:relative;padding:25px calc(var(--band) + 18px);border:0;border-radius:4px;
+ background:url("mafala.svg") left center/var(--band) auto repeat-y,
+            url("mafala.svg") right center/var(--band) auto repeat-y,#fffdf7;
+}
+.awardCard.issued::before{
+ content:"";position:absolute;inset:6px calc(var(--band) + 6px);
+ border:1px solid #d0ac68;pointer-events:none
+}
+.issued h3:lang(en){font:25px/1.15 Georgia,"Noto Serif",serif;color:#153e35}
+.issued>b{color:#852236;font:normal 27px/1.35 Georgia,"Noto Serif",serif;margin:17px 0 0}
+.issued>b:lang(my){font:inherit;font-size:21px;font-weight:600}
+.issued>b::after{display:block;content:"";height:1px;width:56%;background:#dbc18c;margin:12px auto}
+.issued p,.issued h3{text-wrap:balance}
+.issued p:lang(my){font-size:14px}
+.issued .serial{font-size:12px;letter-spacing:.6px;color:#735423;font-variant-numeric:tabular-nums}
+.issued .primary{background:#174c3d;font-size:14px;text-decoration:none;padding:10px 16px}
 .awardMail{padding:18px 0 0;overflow-wrap:anywhere}
 .awardMail h3{font-size:17px}
 .awardMail input,.awardMail form label{width:100%;display:block;margin-top:6px}

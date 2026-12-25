@@ -230,10 +230,11 @@ class Awards(unittest.TestCase):
             self.assertFalse(cert.deliver_one(server.db))
 
     def test_unicode_pdf_and_tls_transports(self):
-        for name in ("Súum","မြတ် နိုး","ပေါင် Pau","W"*60):
+        for name in ("Súum","မြတ် နိုး","ပေါင် Pau","W"*60,"Wide Volunteer Name "*3):
             pdf=certificate_pdf.render(dict(name=name,words=80,serial="ZOS-EXAMPLE",issued=1))
             self.assertTrue(pdf.startswith(b"%PDF"))
             self.assertIn(b"D:19700101000001Z",pdf)
+            self.assertIn(b"TedimMafala",pdf)
             self.assertTrue(pdf.rstrip().endswith(b"%%EOF"))
         for port in ("465","587"):
             with patch.multiple(cert,PORT=port,USER="sender@example.org",PASSWORD="fixture"), \
