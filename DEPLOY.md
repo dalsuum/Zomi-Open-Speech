@@ -4,6 +4,8 @@ This is an independently hosted speech collection service. A small pilot can sta
 
 ## Upgrade an existing collection
 
+**Automatic team log cleanup starts with a six-month retention period.** On the first upgrade with this feature, the app schedules its first check at 03:00 UTC at least 24 hours after migration. If you need to keep older activity, sign in as owner and [change the period or choose Keep forever (off)](#manage-activity-logs) before that check. Later upgrades preserve your settings and schedule.
+
 Use the original checkout, Linux account and running Compose project. Keep `.env`. No extra environment variables, database service or mail server are needed. Use a private interactive terminal for the first upgrade, which prints a short-lived owner setup code. Before switching, tell prior volunteers to keep their old browser cookies or save their private profile code. Ask people to finish any pending recordings and close the old page. The update restarts the app.
 
 ```bash
@@ -98,6 +100,21 @@ All four roles can read the word plan and download coverage CSV. **Change role**
 The owner can filter **Activity log** by member and action category or use **Activity** on a member's row. The log records the role at the time, the affected item and relevant changes. A clip request or a generated ZIP does not prove playback or a completed download. The log starts with this upgrade. Shared-key actions cannot be assigned retroactively. Only the owner can read this log in the app. Protect VM and backup access separately.
 
 If the owner forgets their password, use `sudo docker compose exec app python -m staff reset-owner` in the same directory. Enter the original username and a new password. This signs out the owner without re-enabling shared keys. The owner cannot be disabled or replaced from the web dashboard. VM operations appear under **VM operator**.
+
+### Manage activity logs
+
+Sign in as **Owner** at `/team` and open **Activity log → Log Management**. The summary shows the current policy and the next check in UTC. Only the owner can use these controls.
+
+- **Automatic cleanup** keeps **6 months** by default. Choose 3, 6, 12 or 24 months, **Custom period**, or **Keep forever (off)**. Select **Review settings** to see today's matching count and the first scheduled check. Enter your owner password, tick the confirmation box and choose **Save settings**. Saving a change deletes nothing immediately. Turning the schedule off leaves manual cleanup available.
+- **Manual cleanup** runs once. Choose 1, 3, 6 or 12 months, **Custom period**, or **Before a specific date** for a past UTC date. Select **Preview cleanup**. Review the cutoff and count, optionally **Export matching CSV**, then enter the owner password, tick the box and select **Delete … events**. This permanently removes matching rows from the live database. It leaves the automatic schedule unchanged.
+- **Custom period** accepts a whole number of days (1–36,500) or calendar months (1–1,200) in either mode. For example, with a 45-day period on 31 August, the app removes entries before 17 July at 00:00 UTC. All of 17 July stays. When a target month is shorter, the app uses its last day.
+- **Export all CSV** includes the complete activity log and cleanup history. **Export matching CSV** includes only the entries counted in a preview. Both files contain private team data and UTC timestamps. Store them privately, separate from speech datasets.
+
+Cleanup applies across all members and categories, even with filters active. The dashboard has no option to clear everything or delete individual events. **Cleanup history** preserves policy changes and records each deletion with the owner or **Scheduled task**, time, cutoff and number removed. Cleanup leaves volunteer accounts, recordings, reviews, certificates and existing copies of backups and CSVs untouched.
+
+A preview lasts up to ten minutes in the current session. Preview again if the UTC date, policy, matching entries or scheduled review window changes. A new preview replaces the previous one in the same session. A confirmed preview cannot be reused.
+
+The app stores the policy and activity in the private SQLite database. A background task checks for scheduled work every minute, independently of email and browser traffic. No cron job is needed. With an owner account and automatic cleanup enabled, cleanup runs daily at 03:00 UTC. A new policy, the initial migration or a restore from `ops/backup.py` allows at least 24 hours for review before the first check. A normal restart preserves the schedule and catches up once if a check was missed. Backups omit pending confirmations. Set a separate expiry policy for backup files and CSVs.
 
 ### Volunteer access
 

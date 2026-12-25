@@ -2,7 +2,8 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Team dashboard · Zomi Open Speech</title>
 <link rel="icon" href="/static/mark.svg"><link rel="stylesheet" href="/static/base.css"><link rel="stylesheet" href="/static/team.css">
-<script defer src="/static/common.js"></script><script defer src="/static/team.js"></script><script defer src="/static/staff.js"></script></head>
+<script defer src="/static/common.js"></script><script defer src="/static/team.js"></script><script defer src="/static/staff.js"></script>
+<script defer src="/static/retention.js"></script></head>
 <body>
 <header><div class="wrap spread teamtop"><a class="brand" href="/"><img src="/static/mark.svg" width="38" height="38" alt="">Zomi Open Speech</a>
 <button class="line small" id="logout" hidden>Sign out</button><a href="/" class="link" id="back">← Volunteers</a></div></header>
@@ -44,10 +45,11 @@
 <section id="activity" hidden>
 <div class="spread teamHeading"><div><h2>Activity log</h2>
 <p class="explanation">Newest first, in your local time. Shared keys cannot identify a person.</p></div>
-<div class="buttons"><button class="link" id="eventsFirst" hidden>Latest</button><button class="line small" id="eventsNext" hidden>Older events →</button></div></div>
+<div class="buttons logActions"><button class="primary small" id="manageLogs" data-need="manage" hidden aria-haspopup="dialog">Log Management</button>
+<button class="link" id="eventsFirst" hidden>Latest</button><button class="line small" id="eventsNext" hidden>Older events →</button></div></div>
 <div class="filters teamFilters">
 <label>Member<select id="byMember"><option value="">All members</option></select></label>
-<label>Activity<select id="byCategory"><option value="">All activity</option><option value="team">Team changes</option><option value="words">Word plan</option><option value="review">Reviews</option><option value="data">Data access</option><option value="access">Sign-in &amp; account</option></select></label>
+<label>Activity<select id="byCategory"><option value="">All activity</option><option value="team">Team changes</option><option value="words">Word plan</option><option value="review">Reviews</option><option value="data">Data access</option><option value="access">Sign-in &amp; account</option><option value="retention">Cleanup history</option></select></label>
 </div><div id="events"></div>
 </section>
 <section id="queue">

@@ -117,3 +117,23 @@ summary{cursor:pointer;font-weight:660}
  .personRow>div:nth-child(2){text-align:right}
  .login{padding:22px;margin-top:4vh}
 }
+
+/* Private activity retention */
+.logActions{justify-content:flex-start}
+.teamBadge.retention{background:#e0f1f1;color:#17545a}
+.logTools{margin-top:14px}
+.logSummary{background:var(--light);padding:14px 16px;border-radius:13px;margin-bottom:14px}
+.logSummary span{display:block;color:var(--accent);font-weight:650;font-size:13px}
+.logSummary strong{font-size:21px;letter-spacing:-.4px}
+.logSummary p,.logTools .logHint{font-size:14px;line-height:1.45;margin:5px 0 0;color:#435e58}
+.logTools .logHint{margin-top:10px}
+.logModes{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#edf0ee;padding:4px;border-radius:12px}
+.logModes button{min-height:39px;padding:5px;border-radius:9px;font-size:14px;color:var(--muted)}
+.logModes button[aria-pressed="true"]{background:white;box-shadow:var(--shadow);color:var(--accent)}
+.logAmount{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.logTools input,.logTools select{min-width:0;max-width:100%}
+.logFooter{margin-top:20px;border-top:1px solid var(--stroke);padding-top:16px;gap:8px;flex-wrap:wrap}
+.logTools .logBack{width:100%;margin-top:9px}
+.logTools .logWarning{background:#fff0e6}
+.logWarning strong,.logWarning span{color:#8f321c}
+.logDelete .primary,.logDelete .primary:not(:disabled):hover{background:#a13525;color:white}

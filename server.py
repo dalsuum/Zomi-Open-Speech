@@ -4,6 +4,7 @@ import csv
 import hashlib
 import io
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -25,6 +26,7 @@ from starlette.concurrency import run_in_threadpool
 
 import accounts
 import staff
+import retention
 import certificates
 import certificate_pdf
 from audio_io import AudioIssue, MAX_BYTES, prepare, wav
@@ -93,6 +95,7 @@ def db(writing=False):
     c = sqlite3.connect(DB, timeout=10, isolation_level=None)
     c.row_factory = sqlite3.Row
     try:
+        retention.guard(c)
         c.execute("PRAGMA foreign_keys=ON")
         c.execute("PRAGMA secure_delete=ON")
         c.execute("BEGIN IMMEDIATE" if writing else "BEGIN")
@@ -115,9 +118,10 @@ def boot():
     with db() as c:
         c.commit()
         c.execute("PRAGMA journal_mode=WAL")
-        c.executescript(SCHEMA + accounts.SCHEMA + certificates.SCHEMA + staff.SCHEMA)
+        c.executescript(SCHEMA + accounts.SCHEMA + certificates.SCHEMA + staff.SCHEMA + retention.SCHEMA)
     with db(True) as c:
         staff.migrate(c)
+        retention.initialize(c)
         c.execute("DELETE FROM sessions")
         c.execute("DELETE FROM volunteer_sessions WHERE expires<=?",(now(),))
         if c.execute("SELECT COUNT(*) FROM prompts").fetchone()[0] == 0:
@@ -136,16 +140,27 @@ async def deliver_certificates():
         await asyncio.sleep(5)
 
 
+async def maintain_activity():
+    while True:
+        try:
+            await run_in_threadpool(retention.run_due, db)
+        except Exception:
+            logging.getLogger("uvicorn.error").exception("Activity retention failed. Retrying in one minute.")
+        await asyncio.sleep(60)
+
+
 @asynccontextmanager
 async def lifespan(_app):
     boot()
-    worker=asyncio.create_task(deliver_certificates()) if certificates.enabled() else None
+    workers=[asyncio.create_task(maintain_activity())]
+    if certificates.enabled():
+        workers.append(asyncio.create_task(deliver_certificates()))
     try:
         yield
     finally:
-        if worker:
+        for worker in workers:
             worker.cancel()
-            await asyncio.gather(worker,return_exceptions=True)
+        await asyncio.gather(*workers,return_exceptions=True)
 
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -573,6 +588,42 @@ def team_activity(req:Request,member:int|None=None,category:str="",before:int=0)
         if not 0<=before<2**63 or (member is not None and not 0<=member<2**63):
             fail("input")
         return staff.activity(c,member,category,before)
+
+
+@app.get("/api/team/activity/retention")
+def activity_policy(req:Request):
+    with db() as c:
+        actor(c,req,"manage")
+        return retention.status(c)
+
+
+@app.post("/api/team/activity/preview")
+async def activity_preview(req:Request):
+    data=await fields(req)
+    with db(True) as c:
+        actor(c,req,"manage")
+        return retention.preview(c,req.cookies[TEAM],data)
+
+
+@app.post("/api/team/activity/apply")
+async def activity_apply(req:Request):
+    check_team(req,"manage")
+    if not allow(req,"activity-confirm",8,300):
+        fail("rate",429)
+    return await run_in_threadpool(retention.apply,db,req.cookies[TEAM],
+                                   req.headers.get("x-team-member"),await fields(req))
+
+
+@app.post("/api/team/activity/export.csv")
+async def activity_csv(req:Request):
+    check_team(req,"manage")
+    if not allow(req,"activity-csv",12,300):
+        fail("rate",429)
+    out=await run_in_threadpool(retention.export_csv,db,req.cookies[TEAM],
+                                req.headers.get("x-team-member"),await fields(req))
+    return StreamingResponse(iter(lambda:out.read(256*1024),b""),media_type="text/csv",
+            headers={"Content-Disposition":'attachment; filename="zomi-team-activity.csv"'},
+            background=BackgroundTask(out.close))
 
 
 @app.get("/api/team/volunteers")

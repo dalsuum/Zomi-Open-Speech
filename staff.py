@@ -19,7 +19,7 @@ PERMISSIONS = {
     "reviewer": ("review",),
 }
 ASSIGNABLE = ("admin", "editor", "reviewer")
-CATEGORIES = ("access", "team", "words", "review", "data")
+CATEGORIES = ("access", "team", "words", "review", "data", "retention")
 LIFETIME = 8 * 3600
 INVITE_TTL = 24 * 3600
 OWNER_CODE_TTL = 30 * 60

@@ -16,6 +16,7 @@
 - **Tedim speakers and teachers** can check [the starter sentences](prompts.csv) or propose independent, openly licensed additions. Correct the sentence before gathering more voices for it.
 - **Reviewers** listen, check the exact text and accept or request a new take. Project-specific TTS training requires a separate opt-in and clean audio.
 - **[Team access](DEPLOY.md#manage-access)** lets you create the first owner in the dashboard using the current admin key and a one-time VM code. The owner can select **+ Add Team Member** to invite a **Reviewer** (default), **Word Editor** or **Admin**. The owner can also revoke access and filter the activity log by person or type of work.
+- **[Log Management](DEPLOY.md#manage-activity-logs)** lets the owner preview older team events, export a private CSV and clean up by date or age. Automatic cleanup keeps six calendar months by default. Choose a custom number of days or months, or turn it off. Cleanup history stays available.
 - **Hosts** run the recorder on a single HTTPS domain. Share the root URL with volunteers, never a staff key. This repository contains source code and draft prompts. Existing operators should follow the [account upgrade steps](DEPLOY.md#upgrade-an-existing-collection).
 
 The initial plan has **80 draft target words in 8 themes**, each in context. The starting goal of 5 different profiles per word is 400 accepted readings. This is a collection pilot, not a trained voice model or an exhaustive phonetic inventory. The queue prioritizes words with fewer contributions relative to their goal. Pending clips reserve room. Only human approvals advance the goal.
@@ -41,7 +42,7 @@ python -m unittest discover -s tests -v
 node --test tests/*.test.cjs
 ```
 
-`site/` contains the English and Burmese browser interface and microphone capture code. `server.py` handles the API, consent, review and export. `staff.py` handles team access, invitations and activity. `accounts.py` handles volunteer identities, password hashing and sessions. The administrator roster links private names to speaker IDs. Reviewers and exports use only the IDs. `prompts.py` validates the CSV vocabulary plan. `audio_io.py` checks short WAVs and prepares clean exports. Tests use silent fixtures and mocked successful signal checks. Always test with real native speakers on target devices before a public drive.
+`site/` contains the English and Burmese browser interface and microphone capture code. `server.py` handles the API, consent, review and export. `staff.py` handles team access, invitations and activity. `retention.py` manages the activity schedule, cleanup previews and private log exports. `accounts.py` handles volunteer identities, password hashing and sessions. The administrator roster links private names to speaker IDs. Reviewers and dataset exports use only the IDs. `prompts.py` validates the CSV vocabulary plan. `audio_io.py` checks short WAVs and prepares clean exports. Tests use silent fixtures and mocked successful signal checks. Always test with real native speakers on target devices before a public drive.
 
 ## Sharing
 

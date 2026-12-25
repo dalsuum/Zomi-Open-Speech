@@ -1,11 +1,11 @@
 "use strict";
-const roleLabels={owner:"Owner",admin:"Admin",editor:"Word Editor",reviewer:"Reviewer",operator:"VM operator"};
+const roleLabels={owner:"Owner",admin:"Admin",editor:"Word Editor",reviewer:"Reviewer",operator:"VM operator",system:"Scheduled task"};
 const roleHelp={
  reviewer:"Listen to clips, approve recordings or request a retake. Read the word plan.",
  editor:"Add and edit prompts, set goals and resolve reports. No access to recordings or volunteer names.",
  admin:"Manage the word plan, review audio, view volunteer names and export datasets. Only the owner manages access and reads the log."
 };
-const categoryLabels={team:"Team",review:"Review",data:"Data",words:"Word plan",access:"Access"};
+const categoryLabels={team:"Team",review:"Review",data:"Data",words:"Word plan",access:"Access",retention:"Log management"};
 Object.assign(messages,{
  credentials:"Check your username and password.",handleTaken:"This team username is already in use.",
  nameError:"Enter a name of up to 60 characters.",handleError:"Use 3–32 letters, numbers, dots, underscores or hyphens. Start with a letter or number.",
@@ -207,7 +207,7 @@ function memberRow(m){
 async function loadStaff(tab){
  const {members}=await api("team/staff");
  const filter=$("byMember"),selected=filter.value;
- filter.replaceChildren(new Option("All members",""),new Option("Shared keys & VM operator","0"),
+ filter.replaceChildren(new Option("All members",""),new Option("Shared keys, VM & automation","0"),
    ...members.map(m=>new Option(m.name+" (@"+m.username+")",String(m.id))));
  filter.value=selected;
  if(tab==="staff")$("staffList").replaceChildren(...members.map(memberRow));
@@ -215,7 +215,7 @@ async function loadStaff(tab){
 }
 function eventRow(e){
  const row=el("article",null,"activityRow"),identity=el("div"),description=el("div"),time=el("time");
- const who=e.username?e.name:e.role==="operator"?"VM operator":"Shared key";
+ const who=e.username?e.name:e.role==="system"?"Automatic cleanup":e.role==="operator"?"VM operator":"Shared key";
  identity.append(el("b",who),el("p",(e.username?"@"+e.username+" · ":"")+roleLabels[e.role]));
  const heading=el("div",null,"eventLabel");
  heading.append(el("span",categoryLabels[e.category],"teamBadge "+e.category),el("b",e.action));
