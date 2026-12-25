@@ -243,3 +243,109 @@ class StaffTests(unittest.TestCase):
         self.assertEqual(self.old.post(TEAM+"login",json={"key":test_app.KEY}).status_code,401)
         self.login(self.team,"founder",OTHER)
         self.assertEqual(self.events(category="team")[0]["role"],"operator")
+
+
+class DashboardOwnerTests(unittest.TestCase):
+    client = test_app.App.client
+    setUp = test_app.App.setUp
+
+    def issue(self):
+        with server.db(True) as c:
+            return staff.issue_owner_code(c)
+
+    def form(self):
+        return dict(code=self.issue(),name="Demo owner",username="Lead",password=PW,retire=True)
+
+    def test_dashboard_creates_owner_and_can_immediately_add_admin(self):
+        other=self.client(False)
+        other.post(TEAM+"login",json={"key":test_app.KEY})
+        original=self.team.cookies.get(server.TEAM)
+        data=self.form()
+        secret=data["code"]
+        for route in ("overview","status"):
+            self.assertNotIn(secret,self.team.get(TEAM+route).text)
+        with server.db() as c:
+            self.assertNotEqual(c.execute("SELECT proof FROM staff_owner_setup").fetchone()[0],secret.replace("-",""))
+        r=self.team.post(TEAM+"owner",json=dict(data,code=secret.lower().replace("-"," ")),headers={"X-Team-Member":"0"})
+        self.assertEqual(r.status_code,201,r.text)
+        self.assertNotIn(secret,r.text)
+        self.assertNotEqual(original,self.team.cookies.get(server.TEAM))
+        self.assertEqual(other.get(TEAM+"overview").status_code,401)
+        self.assertEqual(self.a.get("/api/state").status_code,200)
+        self.assertTrue(self.team.get(TEAM+"status").json()["named"])
+        self.assertEqual(self.team.get(TEAM+"overview").json()["member"]["username"],"lead")
+        added=self.team.post(TEAM+"staff",json={"name":"Admin aide","username":"aide","role":"admin"})
+        self.assertEqual(added.status_code,201,added.text)
+        self.assertEqual(self.team.post(TEAM+"owner",json=data).status_code,403)
+        self.assertIsNone(self.issue())
+        with server.db() as c:
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM staff_owner_setup").fetchone()[0],0)
+        log=self.team.get(TEAM+"activity")
+        self.assertNotIn(secret,log.text)
+        self.assertNotIn(PW,log.text)
+        self.assertEqual(log.json()["events"][0]["username"],"lead")
+        self.assertIn("Created owner and retired shared keys",log.text)
+        self.assertEqual(other.post(TEAM+"login",json={"key":test_app.KEY}).status_code,401)
+        self.assertEqual(other.post(TEAM+"login",json={"username":"lead","password":PW}).status_code,200)
+
+    def test_setup_requires_shared_admin_and_current_private_code(self):
+        path=TEAM+"owner"
+        data=self.form()
+        reviewer=self.client(False)
+        self.assertEqual(reviewer.post(TEAM+"login",json={"key":test_app.REVIEW}).status_code,200)
+        self.assertEqual(self.a.post(path,json=data).status_code,401)
+        self.assertEqual(reviewer.post(path,json=data).status_code,403)
+        self.assertEqual(self.team.post(path,json=data,headers={"Origin":"https://example.invalid"}).status_code,403)
+        self.assertEqual(self.team.post(path,json=dict(data,code="")).status_code,400)
+        self.assertEqual(self.team.post(path,json=dict(data,retire=False)).status_code,400)
+        self.assertEqual(self.team.post(path,json=dict(data,password="too short")).status_code,400)
+        fresh=self.form()
+        self.assertEqual(self.team.post(path,json=data).status_code,400)
+        with patch.object(staff,"now",return_value=staff.now()+staff.OWNER_CODE_TTL+1):
+            self.assertEqual(self.team.post(path,json=fresh).status_code,400)
+        self.assertFalse(self.team.get(TEAM+"status").json()["named"])
+        self.assertEqual(self.team.post(path,json=self.form()).status_code,201)
+
+    def test_simultaneous_owner_enrollment_has_one_winner(self):
+        other=self.client(False)
+        other.post(TEAM+"login",json={"key":test_app.KEY})
+        data=self.form()
+        def claim(client):
+            return client.post(TEAM+"owner",json=data).status_code
+        with ThreadPoolExecutor(2) as pool:
+            results=list(pool.map(claim,[self.team,other]))
+        self.assertEqual(sorted(results),[201,401])
+        with server.db() as c:
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM staff_members").fetchone()[0],1)
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM sessions WHERE role='owner'").fetchone()[0],1)
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM sessions WHERE member IS NULL").fetchone()[0],0)
+
+    def test_setup_code_rechecked_after_password_hash_and_removed_from_backup(self):
+        data=self.form()
+        hash_password=accounts.password_hash
+        def replace_code(d):
+            self.issue()
+            return hash_password(d)
+        with patch.object(accounts,"password_hash",side_effect=replace_code):
+            self.assertEqual(self.team.post(TEAM+"owner",json=data).status_code,400)
+        self.assertFalse(self.team.get(TEAM+"status").json()["named"])
+        with tempfile.TemporaryDirectory() as tmp:
+            with sqlite3.connect(server.DB) as source,sqlite3.connect(Path(tmp)/"community.sqlite3") as dest:
+                source.backup(dest)
+            snapshot=Path(tmp)/"snapshot.sqlite3"
+            with snapshot.open("wb") as f:
+                subprocess.run([sys.executable,str(server.ROOT/"ops/backup.py")],stdout=f,
+                               env=dict(os.environ,DATA_DIR=tmp),check=True)
+            with sqlite3.connect(snapshot) as c:
+                self.assertFalse(c.execute("SELECT * FROM staff_owner_setup").fetchall())
+        with server.db(True) as c:
+            self.assertIsNotNone(c.execute("SELECT 1 FROM staff_owner_setup").fetchone())
+            staff.save_owner(c,"operator",hash_password({"password":PW}),"VM owner")
+            self.assertIsNone(c.execute("SELECT 1 FROM staff_owner_setup").fetchone())
+
+    def test_no_setup_code_in_automated_output(self):
+        result=subprocess.run([sys.executable,"-m","staff","setup-code"],capture_output=True,stdin=subprocess.DEVNULL,
+                              env=dict(os.environ,DATA_DIR=str(server.VOLUME)),cwd=server.ROOT)
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn(b"private terminal",result.stderr)
+        self.assertEqual(result.stdout,b"")

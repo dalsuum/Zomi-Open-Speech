@@ -51,3 +51,7 @@ if [[ "$status" != 401 ]]; then
     exit 1
 fi
 echo "Volunteer sign-in is required at https://$domain/"
+# Display a setup code only during an interactive upgrade, never in a pipeline.
+if [[ -t 0 && -t 1 ]]; then
+    compose exec app python -m staff setup-code
+fi

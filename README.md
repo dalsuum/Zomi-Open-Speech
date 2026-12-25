@@ -15,7 +15,7 @@
 - **[My certificate](CONTRIBUTING.md#your-certificate)** tracks your own recordings. Submit every active sentence to earn a private PDF. Download it from **My account** or verify an email address for automatic delivery when the [host enables email](DEPLOY.md#certificate-email).
 - **Tedim speakers and teachers** can check [the starter sentences](prompts.csv) or propose independent, openly licensed additions. Correct the sentence before gathering more voices for it.
 - **Reviewers** listen, check the exact text and accept or request a new take. Project-specific TTS training requires a separate opt-in and clean audio.
-- **[Team access](DEPLOY.md#manage-access)** lets the owner invite admins, word editors and reviewers, revoke access and filter the private activity log by person or type of work.
+- **[Team access](DEPLOY.md#manage-access)** lets you create the first owner in the dashboard using the current admin key and a one-time VM code. The owner can use **+ Add admin**, invite word editors and reviewers, revoke access and filter the activity log by person or type of work.
 - **Hosts** run the recorder on a single HTTPS domain. Share the root URL with volunteers, never a staff key. This repository contains source code and draft prompts. Existing operators should follow the [account upgrade steps](DEPLOY.md#upgrade-an-existing-collection).
 
 The initial plan has **80 draft target words in 8 themes**, each in context. The starting goal of 5 different profiles per word is 400 accepted readings. This is a collection pilot, not a trained voice model or an exhaustive phonetic inventory. The queue prioritizes words with fewer contributions relative to their goal. Pending clips reserve room. Only human approvals advance the goal.

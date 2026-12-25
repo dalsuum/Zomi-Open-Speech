@@ -19,7 +19,9 @@
 <button type="button" id="joinTeam" class="link" hidden>Activate account</button>
 </form>
 <div id="panel" hidden>
-<div class="intro"><div><h1>Speech collection</h1><p id="stats"></p><button class="link" id="staffPassword" hidden>Change password</button></div><button id="sync" class="line small">Refresh</button></div>
+<div class="intro"><div><h1>Speech collection</h1><p id="stats"></p><button class="link" id="staffPassword" hidden>Change password</button></div>
+<div class="buttons teamActions"><button id="addAdmin" class="primary small" data-need="manage" aria-haspopup="dialog" hidden>+ Add admin</button>
+<button id="sync" class="line small">Refresh</button></div></div>
 <div class="counters" id="totals"></div>
 <div class="buttons tabs">
 <button class="primary small" data-section="queue" data-need="review">Review</button>
@@ -29,9 +31,10 @@
 <button class="line small" data-section="staff" data-need="manage">Team access</button>
 <button class="line small" data-section="activity" data-need="manage">Activity log</button>
 </div>
-<aside id="ownerSetup" class="block" hidden>
-<h3>Set up personal team accounts</h3>
-<p>To add admins and track activity by name, the VM operator must create the owner once. Run <code>sudo docker compose exec app python -m staff owner</code> in the project directory on the VM. This retires both shared keys. Reload this page and sign in with the owner username and password.</p>
+<aside id="ownerSetup" class="block spread" hidden>
+<div><h3>Set up team access</h3>
+<p>Create your owner account to add admins, assign roles and track activity by name. Have the one-time code from the VM upgrade ready.</p></div>
+<button class="primary small" id="createOwner" aria-haspopup="dialog">Create owner account</button>
 </aside>
 <section id="staff" hidden>
 <div class="spread teamHeading"><div><h2>Team access</h2>

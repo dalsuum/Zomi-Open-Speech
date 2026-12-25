@@ -11,6 +11,8 @@ Object.assign(messages,{
  nameError:"Enter a name of up to 60 characters.",handleError:"Use 3–32 letters, numbers, dots, underscores or hyphens. Start with a letter or number.",
  passwordError:"Use 15–256 characters for your password.",mismatch:"The new passwords do not match.",
  inviteInvalid:"Check your username and code. Ask the owner for a new code if it has expired.",
+ ownerCodeInvalid:"Check the latest setup code from the VM. It expires after 30 minutes. Use the help above to get a new code.",
+ retireKeys:"Confirm that the shared keys can be retired.",
  staleMember:"This account changed. Close this window and refresh the list before trying again.",
  protectedOwner:"The owner account cannot be changed here.",invalidRole:"Choose a different role."
 });
@@ -87,11 +89,42 @@ function submitStaff(form,label,fn){
      $("staffError").hidden=true;submit.disabled=true;
      try{await fn()}catch(error){
        if((error.status===401&&error.message==="login")||!staffDialog.open)throw error;
-       $("staffError").textContent=messages[error.message]||error.message;$("staffError").hidden=false
+       $("staffError").textContent=messages[error.message]||error.message;$("staffError").hidden=false;
+       $("staffError").scrollIntoView({block:"nearest"})
      }finally{submit.disabled=false}
    })
  }
 }
+$("createOwner").onclick=()=>{
+ if(busy||model?.member.id!=null||model?.role!=="admin")return;
+ const form=el("form");
+ form.append(el("p","Use the private code printed at the end of the VM upgrade. Only the project owner should complete this step.","ownerHint"));
+ const code=inputFor(form,"Owner setup code","password",64,"one-time-code");
+ code.autocapitalize="none";code.spellcheck=false;
+ const help=el("details");
+ help.append(el("summary","Missing or expired code?"),
+   el("p","In a private VM terminal, run this from the project folder. The new code replaces the previous one and expires in 30 minutes.","ownerHint"),
+   el("code","sudo docker compose exec app python -m staff setup-code"));
+ const fields=el("div",null,"ownerFields");
+ form.append(help,fields);
+ const name=inputFor(fields,"Display name","text",60,"name");
+ const username=inputFor(fields,"Username","text",32,"username");
+ username.autocapitalize="none";username.spellcheck=false;username.minLength=3;
+ const password=inputFor(form,"New password · 15–256 characters","password",256,"new-password");
+ const confirm=inputFor(form,"Confirm password","password",256,"new-password");
+ const notice=el("label",null,"checkline"),retire=el("input");
+ retire.type="checkbox";retire.required=true;
+ notice.append(retire,el("span","Retire both shared keys and sign out all existing team sessions. Volunteer accounts stay active."));
+ form.append(notice);
+ submitStaff(form,"Create owner account",async()=>{
+   if(password.value!==confirm.value)throw Error("mismatch");
+   await api("team/owner",{code:code.value,name:name.value,username:username.value,password:password.value,retire:retire.checked});
+   staffDialog.close();teamChanged();delete document.body.dataset.member;
+   section="staff";cursor=0;
+   await reload();notify("Owner account created. You can now add admins and invite other team members.",true)
+ });
+ showStaffDialog("Create owner account",form)
+};
 $("staffPassword").onclick=()=>{
  if(busy)return;
  const form=el("form"),current=inputFor(form,"Current password","password",256,"current-password"),
@@ -116,7 +149,7 @@ function setupCode(username,result){
    field,copy,el("p","Shown once. Expires "+when(result.expires)+". If lost, issue a new code from Team access."),
    button("Done","primary",()=>staffDialog.close()))
 }
-function memberForm(member=null){
+function memberForm(member=null,initialRole="reviewer"){
  if(busy||!can("manage"))return;
  const form=el("form");
  const name=member?null:inputFor(form,"Display name","text",60);
@@ -124,7 +157,7 @@ function memberForm(member=null){
  if(username){username.autocapitalize="none";username.spellcheck=false;username.minLength=3}
  const label=el("label","Role"),role=el("select"),help=el("p",null,"roleHint");
  for(const value of Object.keys(roleHelp))role.add(new Option(roleLabels[value],value));
- role.value=member?.role||"reviewer";
+ role.value=member?.role||initialRole;
  label.append(role);form.append(label,help);
  role.onchange=()=>{help.textContent=roleHelp[role.value]};role.onchange();
  if(member)form.append(el("p","Saving signs this person out and replaces any unused invitation."));
@@ -134,10 +167,11 @@ function memberForm(member=null){
      await api("team/staff/"+member.id,{version:member.version,action:"role",role:role.value}):
      await api("team/staff",{username:handle,name:name.value,role:role.value});
    if(result.code)setupCode(handle,result);else staffDialog.close();
-   await loadStaff("staff")
+   go("staff");await loadStaff("staff")
  });
- showStaffDialog(member?"Change role · @"+member.username:"Add team member",form)
+ showStaffDialog(member?"Change role · @"+member.username:initialRole==="admin"?"Add admin":"Add team member",form)
 }
+$("addAdmin").onclick=()=>memberForm(null,"admin");
 $("addStaff").onclick=()=>memberForm();
 function changeMember(m,action){
  if(busy)return;

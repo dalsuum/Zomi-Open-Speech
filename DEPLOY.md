@@ -4,7 +4,7 @@ This is an independently hosted speech collection service. A small pilot can sta
 
 ## Upgrade an existing collection
 
-Use the original checkout, Linux account and running Compose project. Keep `.env`. No new secrets, database service or mail server are needed. Before switching, tell prior volunteers to keep their old browser cookies or save their private profile code. Ask people to finish any pending recordings and close the old page. The update restarts the app.
+Use the original checkout, Linux account and running Compose project. Keep `.env`. No extra environment variables, database service or mail server are needed. Use a private interactive terminal for the first upgrade, which prints a short-lived owner setup code. Before switching, tell prior volunteers to keep their old browser cookies or save their private profile code. Ask people to finish any pending recordings and close the old page. The update restarts the app.
 
 ```bash
 cd ~/Zomi-Open-Speech
@@ -62,22 +62,27 @@ Expected health reply is `{"status":"ok"}`. If the proxy is waiting on the app, 
 
 - Open `https://voice.example.org/` to contribute. Each volunteer registers with a name, username and password before recording. Share this root address after completing the pilot checks.
 
-### Create the owner once
+### Create the owner in the dashboard
 
-After the new app is running, use a private terminal in your Compose project directory. Anyone who previously received a shared key could know it, so only a VM operator can create the owner.
+If the owner already exists, sign in at `/team` as the owner and select **+ Add admin**. Otherwise, set up your personal account once.
+
+1. On the VM, keep the **Private owner setup code** shown at the end of the interactive upgrade. It works once for 30 minutes. Keep it out of chat, screenshots and logs. A shared key alone cannot claim ownership.
+2. In your browser, open `/team`, sign in with the current `ADMIN_KEY` and choose **Create owner account**. Enter the setup code, your display name, a username (3–32 characters, starting with a letter or digit) and a new password (15–256 characters) twice.
+3. Confirm that both shared keys will be retired and select **Create owner account**. A new owner session opens in **Team access**. Keep your username for recovery.
+
+For a fresh deployment, a non-interactive upgrade or a lost or expired code, use the following command from the project directory in a private terminal. A new code invalidates the previous one. Once the owner exists the command issues no code.
 
 ```bash
-cd ~/Zomi-Open-Speech
-sudo docker compose exec app python -m staff owner
+sudo docker compose exec app python -m staff setup-code
 ```
 
-Enter a display name, a unique username (3–32 characters, starting with a letter or digit) and a password of 15–256 characters twice. The password prompt is hidden. Save the username privately for recovery. For a local Python installation use `python3 -m staff owner` from the checkout with the same `DATA_DIR` as the running server.
+If the original admin key is unavailable, the VM operator can still create the owner directly using `sudo docker compose exec app python -m staff owner`. For a local Python installation run `python3 -m staff setup-code` or `python3 -m staff owner` with the same `DATA_DIR` as the app. The VM-only password recovery command is below.
 
-**Creating the owner ends all staff sessions and permanently retires both shared keys in this database.** Until that step, the existing keys still work and activity is attributed to a shared role. Keep the original `.env` for startup and never share it. Existing volunteers, recordings, approvals and certificates remain in place. Use only the new code with this database. Restoring a pre-owner backup can re-enable shared access, so check staff access before reopening traffic.
+**Creating the owner ends all previous staff sessions and permanently retires both shared keys in this database.** Until then, the existing keys still work and activity is attributed to a shared role. Keep the original `.env` for startup and never share it. Existing volunteers, recordings, approvals and certificates remain in place. Use only the new code with this database. Restoring a pre-owner backup can re-enable shared access, so check staff access before reopening traffic.
 
 ### Give each person their own account
 
-1. Reload `/team` and sign in with the owner's username and password. Open **Team access → + Add member**. Choose a display name, unique username and role. Team usernames are separate from volunteer usernames.
+1. In the owner dashboard select **+ Add admin** for a new administrator, or **Team access → + Add member** for any staff role. Enter a display name and a unique username. Check the selected role. Team usernames are separate from volunteer usernames.
 2. Choose **Create invitation**. Give the username and one-time code to that person privately through a trusted channel. The code appears once and expires in 24 hours. No email is sent. Use **Reissue code** if necessary.
 3. The invited person opens `/team`, chooses **Activate account**, enters the username without `@` and the code, and sets their own password. They can then sign in. Each person should have one account and keep their password private.
 
@@ -123,7 +128,7 @@ test -s "$backup.partial"
 mv "$backup.partial" "$backup"
 ```
 
-Backups preserve staff accounts and activity, remove live sessions and invalidate outstanding invitation codes. Reissue pending invitations and check for accounts disabled since the snapshot. Rehearse restores on an isolated VM with no public traffic. Stop the application before replacing the database. Retain the previous database and its WAL sidecars as a set, then install a validated standalone snapshot into a fresh volume with owner UID/GID 10001 and filename `community.sqlite3`. Check integrity, staff access, clips and recent withdrawals before putting it back into service. A restore can otherwise bring deleted clips back. Never run `docker compose down -v` on a live collection unless deliberately retiring all data.
+Backups preserve staff accounts and activity, remove live sessions and invalidate outstanding owner setup codes and member invitation codes. Reissue pending invitations and check for accounts disabled since the snapshot. Rehearse restores on an isolated VM with no public traffic. Stop the application before replacing the database. Retain the previous database and its WAL sidecars as a set, then install a validated standalone snapshot into a fresh volume with owner UID/GID 10001 and filename `community.sqlite3`. Check integrity, staff access, clips and recent withdrawals before putting it back into service. A restore can otherwise bring deleted clips back. Never run `docker compose down -v` on a live collection unless deliberately retiring all data.
 
 For upgrades follow the instructions above, then repeat the health and consent checks. Restarting the app ends active staff sessions.
 

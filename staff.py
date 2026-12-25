@@ -22,9 +22,12 @@ ASSIGNABLE = ("admin", "editor", "reviewer")
 CATEGORIES = ("access", "team", "words", "review", "data")
 LIFETIME = 8 * 3600
 INVITE_TTL = 24 * 3600
+OWNER_CODE_TTL = 30 * 60
 VM = {"id": None, "role": "operator"}
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS staff_owner_setup(
+ singleton INTEGER PRIMARY KEY CHECK(singleton=1), proof TEXT NOT NULL, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS staff_members(
  id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
  role TEXT NOT NULL CHECK(role IN ('owner','admin','editor','reviewer')),
@@ -83,6 +86,17 @@ def current(c, token, permission=None, expected=None):
     return dict(user)
 
 
+def start_session(c, actor, old=""):
+    if actor["id"] is not None:
+        c.execute("UPDATE staff_members SET last_login=? WHERE id=?", (now(), actor["id"]))
+    token = secrets.token_urlsafe(32)
+    c.execute("DELETE FROM sessions WHERE expires<=? OR token=?", (now(), accounts.digest(old)))
+    c.execute("INSERT INTO sessions(token,role,expires,member) VALUES(?,?,?,?)",
+              (accounts.digest(token), actor["role"], now()+LIFETIME, actor["id"]))
+    log(c, actor, "access", "Signed in")
+    return token
+
+
 def login(db, data, old, admin, reviewer):
     username = accounts.field(data, "username").strip().lower()
     with db() as c:
@@ -111,17 +125,11 @@ def login(db, data, old, admin, reviewer):
                     (member["id"], member["password_hash"])).fetchone()
             if not actor:
                 raise HTTPException(401, "login")
-            c.execute("UPDATE staff_members SET last_login=? WHERE id=?", (now(), actor["id"]))
         else:
             if named(c):
                 raise HTTPException(401, "login")
             actor = {"id": None, "role": tier}
-        token = secrets.token_urlsafe(32)
-        c.execute("DELETE FROM sessions WHERE expires<=? OR token=?", (now(), accounts.digest(old)))
-        c.execute("INSERT INTO sessions(token,role,expires,member) VALUES(?,?,?,?)",
-                  (accounts.digest(token), actor["role"], now()+LIFETIME, actor["id"]))
-        log(c, actor, "access", "Signed in")
-        return token, actor["role"]
+        return start_session(c, actor, old), actor["role"]
 
 
 def issue(c, member_id):
@@ -251,15 +259,55 @@ def activity(c, member, category, before):
     return {"events": events, "more": len(rows)>50}
 
 
-def save_owner(c, username, password_hash, name=None):
-    """Called only by the VM operator. There is no web route to grant ownership."""
+def issue_owner_code(c):
+    """VM only. Replacing the sole proof immediately invalidates any earlier code."""
+    if named(c):
+        return None
+    code = secrets.token_hex(16).upper()
+    c.execute("INSERT OR REPLACE INTO staff_owner_setup VALUES(1,?,?)",
+              (accounts.digest(code), now()+OWNER_CODE_TTL))
+    log(c, VM, "team", "Issued owner setup code")
+    return "-".join(code[i:i+4] for i in range(0, len(code), 4))
+
+
+def setup_owner(db, data, token, expected):
+    code = accounts.field(data, "code").strip().replace("-", "").replace(" ", "").upper()
+    proof = accounts.digest(code)
+
+    def check(c):
+        user = current(c, token, expected=expected)
+        if user["id"] is not None or user["role"]!="admin" or named(c):
+            raise HTTPException(403, "admin")
+        row = c.execute("SELECT proof FROM staff_owner_setup WHERE expires>?", (now(),)).fetchone()
+        if not row or not secrets.compare_digest(row["proof"], proof):
+            raise HTTPException(400, "ownerCodeInvalid")
+        return user
+
+    with db() as c:
+        check(c)
+    if data.get("retire") is not True:
+        raise HTTPException(400, "retireKeys")
+    name, username = accounts.volunteer_name(data), accounts.handle(data)
+    password = accounts.password_hash(data)
+    # Check both credentials again after hashing. Enrollment, revocation and
+    # the new owner session must all commit together or all roll back.
+    with db(True) as c:
+        user = check(c)
+        owner_id = save_owner(c, username, password, name, actor=user)
+        return start_session(c, {"id":owner_id, "role":"owner"})
+
+
+def save_owner(c, username, password_hash, name=None, *, actor=VM):
+    """First owner via the VM or verified dashboard. Recovery stays VM-only."""
     if name is not None:
         if named(c):
             raise SystemExit("Owner already exists. Use reset-owner for recovery.")
-        c.execute("""INSERT INTO staff_members(name,username,role,password_hash,created)
-                     VALUES(?,?,'owner',?,?)""", (name, username, password_hash, now()))
+        owner_id = c.execute("""INSERT INTO staff_members(name,username,role,password_hash,created)
+                     VALUES(?,?,'owner',?,?)""", (name, username, password_hash, now())).lastrowid
+        c.execute("DELETE FROM staff_owner_setup")
         c.execute("DELETE FROM sessions")
-        log(c, VM, "team", "Created owner and retired shared keys", "@"+username)
+        log(c, actor, "team", "Created owner and retired shared keys", "@"+username)
+        return owner_id
     else:
         r = c.execute("SELECT id FROM staff_members WHERE role='owner' AND username=?", (username,)).fetchone()
         if not r:
@@ -271,14 +319,25 @@ def save_owner(c, username, password_hash, name=None):
 
 
 def main():
-    if len(sys.argv)!=2 or sys.argv[1] not in ("owner","reset-owner") or not sys.stdin.isatty():
-        raise SystemExit("Use a private terminal. Run python -m staff owner or python -m staff reset-owner")
+    if (len(sys.argv)!=2 or sys.argv[1] not in ("setup-code","owner","reset-owner")
+            or not sys.stdin.isatty() or not sys.stdout.isatty()):
+        raise SystemExit("Use a private terminal. Run python -m staff with setup-code, owner or reset-owner.")
     path = Path(os.getenv("DATA_DIR", Path(__file__).parent/"data")).resolve()/"community.sqlite3"
     if not path.is_file():
         raise SystemExit("Start the updated app first.")
     with sqlite3.connect(path.as_uri()+"?mode=rw", uri=True, timeout=10, isolation_level=None) as c:
         c.row_factory = sqlite3.Row
         c.execute("PRAGMA foreign_keys=ON")
+        if sys.argv[1]=="setup-code":
+            c.execute("BEGIN IMMEDIATE")
+            code = issue_owner_code(c)
+            c.commit()
+            if code:
+                print("Private owner setup code (one use, 30 minutes)\n"+code)
+                print("At /team, sign in with the admin key and select Create owner account. Keep this code private.")
+            else:
+                print("Owner already configured. Sign in at /team as the owner and select + Add admin.")
+            return
         creating = sys.argv[1]=="owner"
         if creating == named(c):
             raise SystemExit("Owner already exists. Use reset-owner for recovery." if creating else "Create the owner first.")

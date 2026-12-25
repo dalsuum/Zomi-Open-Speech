@@ -72,7 +72,19 @@ summary{cursor:pointer;font-weight:660}
 #staffDialog,#stats,#ownerSetup{overflow-wrap:anywhere}
 #staffError{color:#8a411b;margin:16px 0 0}
 #staffPassword{min-height:26px;margin-top:3px}
-#ownerSetup{margin:0 0 24px}
+#ownerSetup{margin:0 0 24px;background:#eef7f1;border-color:#c4dfd3;gap:10px 28px;flex-wrap:wrap}
+#ownerSetup>div{flex:1 1 390px}
+#ownerSetup p{margin-top:4px;color:#385e55}
+#ownerSetup .primary{margin-top:0}
+.teamActions{flex-shrink:0}
+#staffBody label.checkline{display:flex;align-items:flex-start;font-weight:400}
+#staffBody .checkline input{width:18px;flex:none;margin:2px 0 0}
+#staffBody .ownerHint{font-size:14px;margin:6px 0;color:var(--muted)}
+#staffBody details{font-size:14px;margin-top:9px;color:var(--accent)}
+#staffBody details code{display:block;font-size:13px;margin:6px 0;color:var(--ink)}
+#staffBody .ownerFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+#staffBody .ownerFields input{min-width:0}
+@media(max-width:510px){#staffBody .ownerFields{grid-template-columns:minmax(0,1fr)}}
 .teamHeading{align-items:flex-start;flex-wrap:wrap;margin-bottom:16px}
 .teamHeading .explanation{margin:4px 0 0}
 .teamFilters{margin:8px 0 18px}

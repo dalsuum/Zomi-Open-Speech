@@ -515,6 +515,16 @@ async def activate_member(req:Request):
     return await run_in_threadpool(staff.activate,db,await fields(req))
 
 
+@app.post("/api/team/owner",status_code=201)
+async def team_owner(req:Request,response:Response):
+    if not allow(req,"team-owner",8,300):
+        fail("rate",429)
+    session=await run_in_threadpool(staff.setup_owner,db,await fields(req),
+                                    req.cookies.get(TEAM,""),req.headers.get("x-team-member"))
+    cookie(response,TEAM,session,STAFF_TTL)
+    return {"ok":True}
+
+
 @app.post("/api/team/password")
 async def team_password(req:Request,response:Response):
     if not allow(req,"team-password",8,300):
