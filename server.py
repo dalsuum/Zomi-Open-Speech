@@ -1,4 +1,5 @@
 """Zomi Open Speech community recorder. One application process per single-VM deployment."""
+import asyncio
 import csv
 import hashlib
 import io
@@ -23,6 +24,8 @@ from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
 import accounts
+import certificates
+import certificate_pdf
 from audio_io import AudioIssue, MAX_BYTES, prepare, wav
 from prompts import TOPICS, parse_csv, prompt_row, wording
 
@@ -111,19 +114,36 @@ def boot():
     with db() as c:
         c.commit()
         c.execute("PRAGMA journal_mode=WAL")
-        c.executescript(SCHEMA + accounts.SCHEMA)
+        c.executescript(SCHEMA + accounts.SCHEMA + certificates.SCHEMA)
     with db(True) as c:
         c.execute("DELETE FROM sessions")
         c.execute("DELETE FROM volunteer_sessions WHERE expires<=?",(now(),))
         if c.execute("SELECT COUNT(*) FROM prompts").fetchone()[0] == 0:
             seed = parse_csv((ROOT/"prompts.csv").read_text(encoding="utf-8"))
             c.executemany("INSERT INTO prompts(topic,word,text,goal) VALUES(?,?,?,?)", seed)
+        certificates.start(c)
+
+
+async def deliver_certificates():
+    while True:
+        try:
+            if await run_in_threadpool(certificates.deliver_one,db):
+                continue
+        except sqlite3.Error:
+            certificates.LOG.warning("Certificate queue unavailable. Retrying shortly.")
+        await asyncio.sleep(5)
 
 
 @asynccontextmanager
 async def lifespan(_app):
     boot()
-    yield
+    worker=asyncio.create_task(deliver_certificates()) if certificates.enabled() else None
+    try:
+        yield
+    finally:
+        if worker:
+            worker.cancel()
+            await asyncio.gather(worker,return_exceptions=True)
 
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -308,7 +328,9 @@ def account_action(req, response, action, data):
                 fail("legacyError")
         encoded = accounts.password_hash(data)
         with db(True) as c:
-            _, recovery = accounts.register(c, username, name, encoded, previous)
+            speaker, recovery = accounts.register(c, username, name, encoded, previous)
+            if previous:
+                certificates.award(c,speaker)
         if previous and previous == req.cookies.get(SESSION):
             cookie(response, SESSION, "", 0)
         return {"recovery": recovery}
@@ -356,9 +378,36 @@ def state(req: Request):
                     c.reason,p.text,p.word,p.topic FROM clips c JOIN prompts p ON c.prompt=p.id WHERE c.speaker=?
                     ORDER BY c.created DESC,c.rowid DESC""", (member["speaker"],))]
         prompts = catalogue(c)
+        certificate = certificates.status(c,member["speaker"])
     return {"items": prompts, "mine": mine, "speaker": member["alias"],
             "profile": {k: member[k] for k in ("username","name","goal","created")},
-            "contact": CONTACT, "policy": POLICY}
+            "certificate": certificate, "contact": CONTACT, "policy": POLICY}
+
+
+@app.get("/api/certificate/{serial}.pdf")
+def certificate_download(serial:str, req:Request):
+    with db() as c:
+        speaker=volunteer(c,req)["speaker"]
+        award=c.execute("SELECT * FROM certificates WHERE speaker=? AND serial=?",(speaker,serial)).fetchone()
+    if not award:
+        fail("missing",404)
+    if not allow(req,"certificate-download",30,300):
+        fail("rate",429)
+    return Response(certificate_pdf.render(award),media_type="application/pdf",
+                    headers={"Content-Disposition":f'attachment; filename="{award["serial"]}.pdf"'})
+
+
+@app.post("/api/certificate/email/{action}")
+async def certificate_email(action:str,req:Request):
+    with db() as c:
+        speaker=volunteer(c,req)["speaker"]
+    limits={"request":5,"verify":20,"remove":10,"resend":3}
+    if action not in limits:
+        fail("missing",404)
+    if not allow(req,"certificate-"+action,limits[action],900):
+        fail("rate",429)
+    data=await fields(req)
+    return await run_in_threadpool(certificates.manage,db,speaker,action,data)
 
 
 @app.post("/api/report/{pid}")
@@ -405,7 +454,10 @@ def submit_approved_format(pid, secret, body, wants_tts):
                      VALUES(?,?,?,'waiting',?,?,?,?,?,?,?,?)""",
                      (uid,pid,speaker,now(),POLICY,int(wants_tts),int(clean),sr,seconds,len(pcm),fingerprint))
         c.execute("INSERT INTO audio VALUES(?,?)",(uid,pcm))
-    return {"id":uid, "seconds":seconds}
+        result={"id":uid, "seconds":seconds}
+        if certificates.award(c,speaker):
+            result["certificate"]=certificates.status(c,speaker)
+    return result
 
 
 @app.post("/api/clips/{pid}")
@@ -622,6 +674,8 @@ async def change_prompt(pid:int,req:Request):
             c.execute("UPDATE prompts SET goal=?,active=? WHERE id=?",(goal,int(active),pid))
         except sqlite3.IntegrityError:
             fail("conflict",409)
+        if p["active"] and not active:
+            certificates.award(c)
     return {"ok":True}
 
 

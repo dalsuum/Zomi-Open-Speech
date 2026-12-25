@@ -138,7 +138,7 @@ function editAccount(){
    }catch(e){if($("modal").open)feedback.textContent=errorText(e);else notify(errorText(e))}
    finally{submit.disabled=false}
  };
- openModal(t("settings"),settings,row)
+ openModal(t("settings"),button(t("certificate"),"link",openCertificate),settings,row)
 }
 function changePassword(){
  const form=el("form",null,"settings"),feedback=el("p","","caution");

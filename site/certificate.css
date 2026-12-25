@@ -1,0 +1,28 @@
+.awardBar{display:flex;align-items:center;gap:15px;background:#fffdf6;border:1px solid #e6d8b9;border-radius:16px;margin:16px 0;padding:16px 22px}
+.awardBar.earned{background:#f9f1da;border-color:#d9bf80}
+.awardSeal{color:#ffe5a5;background:#15554c;border:2px solid #f6d08b;box-shadow:0 0 0 2px #16534b;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;margin:2px;flex:none}
+.awardSeal svg{width:25px}
+.awardBar>div{flex:1;min-width:0}
+.awardBar small,.awardMail small,.awardCard small{display:block;color:#55635b;font-size:13px}
+.awardBar progress{display:block;width:min(300px,100%);height:5px;margin:7px 0 0}
+.awardCard{background:#fffcf3;color:#113f39;border:1px solid #ddc18c;border-inline:6px double #166456;border-radius:9px;text-align:center;margin-top:14px;padding:18px 15px;overflow-wrap:anywhere}
+.awardCard>small:first-child{font-size:11px;color:#965d21;font-weight:700;letter-spacing:2px;margin-bottom:7px}
+.awardCard h3{font:24px Georgia,serif}
+.awardCard h3:lang(my){font-family:inherit;font-size:17px;font-weight:600;line-height:1.8}
+.awardCard>b{display:block;color:#11644e;margin-top:8px;font-size:23px}
+.awardCard .primary{width:auto}
+.awardMail{padding:18px 0 0;overflow-wrap:anywhere}
+.awardMail h3{font-size:17px}
+.awardMail input,.awardMail form label{width:100%;display:block;margin-top:6px}
+.awardMail label{font-size:14px;font-weight:650}
+.awardMail input{font-weight:400}
+.awardMail .primary{margin:12px 0}
+.awardMail .link{margin-right:14px}
+.awardMail .caution{color:var(--rust)}
+.awardMail p:empty{display:none}
+@media(max-width:540px){
+ .awardBar{gap:8px 13px;flex-wrap:wrap;padding:14px}
+ .awardBar>div{flex-basis:calc(100% - 60px)}
+ .awardBar button{margin-left:57px;min-height:40px}
+ .awardCard h3{font-size:21px}
+}

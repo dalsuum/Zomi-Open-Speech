@@ -1,5 +1,5 @@
 "use strict";
-const copy={...accountCopy,...dashboardCopy,
+const copy={...accountCopy,...dashboardCopy,...certificateCopy,
   title:["Lend your voice","ကိုယ့်အသံနဲ့ ပါဝင်ပါ"],
   subtitle:["Read the sentence aloud in Tedim, at your natural pace.","တီတိန်စာကြောင်းတစ်ကြောင်းလုံးကို ပုံမှန်စကားပြောသလို ဖတ်ပါ။"],
   record:["Record","အသံသွင်း"], words:["Word list","စကားလုံးများ"],mine:["My voice","ကိုယ့်အသံ"],
@@ -190,6 +190,7 @@ function render(){
   $("account").setAttribute("aria-label",t("settings")+" · "+info.profile.name);
   $("initials").textContent=info.profile.name.split(" ").slice(0,2).map(n=>Array.from(n)[0]).join("").toUpperCase();
   document.title=t(page)+" · Zomi Open Speech";
+  drawCertificate();
   if(page==="record")drawRecord();else if(page==="words")showWords();else if(page==="mine")showProfile();else drawDashboard()
 }
 async function refresh(){
@@ -245,8 +246,10 @@ async function sendTake(tts){
     info.mine=info.mine.filter(x=>x.prompt!==promptId);
     info.mine.unshift({id:sent.id,prompt:promptId,text:active.text,seconds:sent.seconds||0,created:Date.now()/1000,status:"waiting"});
     active.waiting+=1;
+    if(sent.certificate)info.certificate=sent.certificate;
     skipSet.clear();selectNext();render();
-    notify(t(dailyStats(info.mine).today===info.profile.goal?"milestone":"sent"),true);
+    if(sent.certificate)openCertificate();
+    notify(t(sent.certificate?"certReady":dailyStats(info.mine).today===info.profile.goal?"milestone":"sent"),true);
     const newer=await api("state").catch(()=>null);
     if(newer&&phase==="idle"&&page==="record"&&newer.mine.some(x=>x.id===sent.id)){
       const before=active?.id;info=newer;active=info.items.find(p=>p.id===before&&available(p));if(!active)selectNext();render()

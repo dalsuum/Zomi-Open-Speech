@@ -19,6 +19,11 @@ with tempfile.TemporaryDirectory() as folder:
         dest.execute("DELETE FROM sessions")
         if dest.execute("SELECT 1 FROM sqlite_master WHERE name='volunteer_sessions'").fetchone():
             dest.execute("DELETE FROM volunteer_sessions")
+        if dest.execute("SELECT 1 FROM sqlite_master WHERE name='certificate_delivery'").fetchone():
+            dest.execute("DELETE FROM certificate_delivery WHERE state='pending'")
+            # An eligible job may have been delivered since the snapshot.
+            dest.execute("""UPDATE certificate_delivery SET state='failed' WHERE state IN ('ready','sending')
+                            AND speaker IN (SELECT speaker FROM certificates)""")
         dest.commit()
         if dest.execute("PRAGMA quick_check").fetchone()[0]!="ok":
             raise SystemExit("Backup verification failed.")

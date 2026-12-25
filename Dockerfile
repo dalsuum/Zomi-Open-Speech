@@ -1,13 +1,14 @@
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DATA_DIR=/data OPENBLAS_NUM_THREADS=1
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-noto-core ca-certificates \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd -g 10001 speech && useradd --no-create-home -u 10001 -g 10001 speech \
  && install -d -m 700 -o 10001 -g 10001 /data
 WORKDIR /srv
 COPY requirements.txt .
 RUN python -m pip install --no-cache-dir -r requirements.txt
-COPY server.py accounts.py audio_io.py prompts.py prompts.csv ./
+COPY server.py accounts.py audio_io.py prompts.py prompts.csv certificates.py certificate_pdf.py ./
+RUN python -c "from certificate_pdf import render; assert render(dict(name='Myanmar မြန်မာ',issued=0,words=1,serial='TEST')).startswith(b'%PDF')"
 COPY site ./site
 COPY ops/backup.py ./ops/
 USER 10001:10001

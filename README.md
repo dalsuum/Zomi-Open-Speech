@@ -12,6 +12,7 @@
 
 - **Speakers** use a name, unique username and password. Save the recovery code at registration. Sign in on any device with the same account. One speaker per account. For recordings made before accounts, select **Recorded here before accounts?** during registration.
 - **Dashboard** shows your next sentence, a choice of daily goal, seven days of activity, total retained audio and recent decisions. Select a count to see matching recordings. In **My voice** you can listen, retake or withdraw.
+- **[My certificate](CONTRIBUTING.md#your-certificate)** tracks your own recordings. Submit every active sentence to earn a private PDF. Download it from **My account** or verify an email address for automatic delivery when the [host enables email](DEPLOY.md#certificate-email).
 - **Tedim speakers and teachers** can check [the starter sentences](prompts.csv) or propose independent, openly licensed additions. Correct the sentence before gathering more voices for it.
 - **Reviewers** listen, check the exact text and accept or request a new take. Project-specific TTS training requires a separate opt-in and clean audio.
 - **Hosts** run the recorder on a single HTTPS domain. Share the root URL with volunteers, never a staff key. This repository contains source code and draft prompts. Existing operators should follow the [account upgrade steps](DEPLOY.md#upgrade-an-existing-collection).
@@ -20,7 +21,7 @@ The initial plan has **80 draft target words in 8 themes**, each in context. The
 
 ## Run a local demo
 
-Python 3.12 and FFmpeg on the host, or follow [the Docker instructions](DEPLOY.md) for an internet-facing VM.
+Install Python 3.12 and FFmpeg on the host. On Ubuntu or Debian install `fonts-noto-core` for certificates with Myanmar names. The [Docker image](DEPLOY.md) includes these fonts and checks the PDF renderer at build time.
 
 ```bash
 python3 -m venv .venv
@@ -29,7 +30,7 @@ python -m pip install -r requirements.txt
 bash start-local.sh
 ```
 
-Visit [the recorder](http://127.0.0.1:8000/) on the same machine. [The team portal](http://127.0.0.1:8000/team) uses the temporary key printed in the terminal. A phone connecting to a remote server needs HTTPS. No paid AI API, GPU, external fonts or third-party analytics are needed.
+Visit [the recorder](http://127.0.0.1:8000/) on the same machine. [The team portal](http://127.0.0.1:8000/team) uses the temporary key printed in the terminal. A phone connecting to a remote server needs HTTPS. No paid AI API, GPU, remotely hosted fonts or third-party analytics are needed.
 
 ## Develop
 

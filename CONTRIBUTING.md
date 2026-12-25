@@ -12,6 +12,14 @@
 
 **Progress.** The dashboard groups your current recordings by the local date on your device. A submission can be approved, waiting for review or awaiting a retake. The daily goal, activity graph and total audio count retained clips only. Withdrawn or rejected audio does not contribute. A replacement updates the same prompt. The daily goal never limits contributions.
 
+## Your certificate
+
+Open your initials → **My account → My certificate** to check progress. Check the spelling of your profile name before your final recording. Submit a reading for every active sentence. Your own waiting and approved clips count once per sentence. Retake requests, withdrawals and paused sentences do not count. If another speaker filled the last place for a sentence you still need, ask the admin to raise its **Speaker goal**.
+
+After the final submission, choose **Download PDF**. You can also return to **My voice → View certificate**. Your certificate records your name, sentence count, issue date and unique ID at that milestone. Later changes to your profile, clips or the word plan leave it intact. Reviewers still check each clip separately for release.
+
+For an emailed copy, enter your own Gmail or other email address in **My certificate** if delivery is enabled. Select **Send verification code** and enter the six digits from your inbox within 10 minutes. Once verified, the app sends the PDF when you finish, or immediately if you already finished. **Check delivery** shows the latest status. Check spam before requesting another copy. **Remove email** clears the address from your account. You never need to give the site your mailbox password.
+
 ## Check the language
 
 The first 80 examples are draft material. A native Tedim speaker should review the complete list before a public recruitment drive. Do not assume every speaker who identifies as Zomi uses the same variety. This collection is specifically for Tedim/Tiddim Chin.

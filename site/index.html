@@ -5,7 +5,8 @@
 <title>Dashboard · Zomi Open Speech</title>
 
 <link rel="icon" href="/static/mark.svg"><link rel="stylesheet" href="/static/base.css">
-<link rel="stylesheet" href="/static/account.css"><link rel="stylesheet" href="/static/dashboard.css">
+<link rel="stylesheet" href="/static/account.css"><link rel="stylesheet" href="/static/dashboard.css"><link rel="stylesheet" href="/static/certificate.css">
+<script defer src="/static/certificate.js"></script>
 <script defer src="/static/common.js"></script><script defer src="/static/recorder.js"></script><script defer src="/static/account.js"></script><script defer src="/static/dashboard.js"></script><script defer src="/static/app.js"></script>
 </head>
 <body class="studio">
@@ -36,6 +37,7 @@
 </article>
 </div>
 <div class="dashMetrics" id="totals"></div>
+<div id="dashboardCertificate"></div>
 <div class="detailgrid">
 <article class="box recent">
 <div class="spread"><h2 data-t="recent"></h2><a class="link" id="viewAll" href="#mine"><span data-t="viewAll"></span><i data-icon="arrow"></i></a></div>
@@ -87,6 +89,7 @@
 <section id="mine" class="view" hidden>
 <div class="intro"><div><h1 data-t="mine">My voice</h1><p id="person"></p></div>
 <div class="buttons"><select id="statusFilter" aria-label="Filter recordings"></select></div></div>
+<div id="mineCertificate"></div>
 <div id="profile" class="counters"></div><p class="explanation" data-t="mineIntro"></p><div id="history"></div>
 </section>
 </main>

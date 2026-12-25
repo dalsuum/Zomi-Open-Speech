@@ -13,9 +13,26 @@ git pull --ff-only && bash ops/upgrade.sh
 
 The script uses Docker Compose v2 with `--wait`, Python 3 and curl. It uses sudo for Docker if necessary. It builds the image, takes a consistent snapshot from the running app into `~/zomi-private-backups/` and verifies the SQLite file before replacing any container. Keep enough space for backups. Store the backup privately, with a second encrypted copy elsewhere. The script checks HTTPS health and verifies unauthenticated requests to `/api/state` return 401. It never resets the volume or rolls back on its own. If a health check fails, inspect `sudo docker compose ps` and `sudo docker compose logs --tail 50 app proxy` locally before doing anything else.
 
-The first start creates two tables alongside the existing ones. Unclaimed speaker IDs and recordings stay intact and keep the original consent and dataset split. Registration can link an earlier speaker once, either via an explicit selection with the previous cookie or via the previous 43-character code. The link retires the old credential. It cannot merge two existing accounts. Old guest APIs are retired. Do not run the anonymous version against this database after migration. If rollback is essential, preserve the current database and new submissions, isolate the service and rehearse a restore from the pre-upgrade snapshot.
+The first start adds missing tables and issues a private certificate to each volunteer who has already submitted all current active sentences. The issue date is the day the app creates the certificate. Unclaimed speaker IDs and recordings stay intact and keep the original consent and dataset split. Registration can link an earlier speaker once, either via an explicit selection with the previous cookie or via the previous 43-character code. The link retires the old credential. It cannot merge two existing accounts. Old guest APIs are retired. Do not run the anonymous version against this database after migration. If rollback is essential, preserve the current database and new submissions, isolate the service and rehearse a restore from the pre-upgrade snapshot.
 
 In a private browser window verify sign-in appears, create a volunteer account and save its one-use recovery code. Sign in, inspect the dashboard, then sign out and check that `/#record` shows sign-in again. Test on a phone and a second device. In `/team` the admin has a **Volunteers** tab with names and contribution counts. Reviewers must not see that tab. Do not copy the roster to any public dataset.
+
+## Certificate email
+
+Private PDF downloads work with the standard upgrade. Email is optional. The default app network is internal. Enabling `compose.mail.yaml` gives the app general outbound network access and publishes no additional ports. The public `CONTACT_EMAIL` stays unchanged.
+
+For Gmail, use a dedicated project sender. Turn on [2-Step Verification and create an app password](https://support.google.com/accounts/answer/185833?hl=en) if your Google account supports it. In a private terminal on the running VM, use the following upgrade commands once.
+
+```bash
+cd ~/Zomi-Open-Speech
+git pull --ff-only && python3 ops/configure-mail.py && bash ops/upgrade.sh
+```
+
+Enter the project `@gmail.com` address and its 16-character [app password](https://myaccount.google.com/apppasswords) at the hidden password prompt. Never enter your usual Google password. The helper updates the private `.env` in place with mode 0600 and keeps the existing staff keys. Keep credentials and rendered Compose settings out of chat, Git and logs. For a first installation, run the helper after `setup.sh` and before starting Compose. Future upgrades use the regular command above.
+
+For another authenticated SMTP provider, set `COMPOSE_FILE=compose.yaml:compose.mail.yaml`, `CERT_SMTP_HOST`, `CERT_SMTP_PORT`, `CERT_SMTP_USER` (the full sender email) and `CERT_SMTP_PASSWORD` in the private `.env`. See [the example](.env.example). Permit outbound DNS and TCP 465 for TLS or 587 for STARTTLS to the provider. Use `docker compose config --quiet` to check configuration, then upgrade. To disable email, remove the overlay from `COMPOSE_FILE` and remove the four sender settings, recreate the app and revoke its app password.
+
+Test with your own address in [My certificate](CONTRIBUTING.md#your-certificate). Codes expire after 10 minutes, five wrong attempts or a restart. Verified volunteers automatically receive an attachment after finishing, including those who verify after earning it. The worker retries failed deliveries after one and five minutes. The sent status means the SMTP server accepted the message. Check spam and allow one minute before requesting another copy. Downloads remain available during mail outages. A restored backup discards pending codes and leaves previously queued certificates for manual resend to avoid duplicates.
 
 ## Prepare
 
@@ -39,7 +56,7 @@ curl --fail https://voice.example.org/healthz
 docker compose logs --tail 50 app proxy
 ```
 
-Expected health reply is `{"status":"ok"}`. If the proxy is waiting on the app, check the domain and contact in `.env`. If a certificate is missing, verify DNS and firewall rules. Keep `PUBLIC_ORIGIN` equal to the actual browser origin with no path. If running behind an existing reverse proxy, arrange its TLS and headers separately.
+Expected health reply is `{"status":"ok"}`. If the proxy is waiting on the app, check the domain and contact in `.env`. If the HTTPS certificate is missing, verify DNS and firewall rules. Keep `PUBLIC_ORIGIN` equal to the actual browser origin with no path. If running behind an existing reverse proxy, arrange its TLS and headers separately.
 
 ## Manage access
 
@@ -48,7 +65,7 @@ Expected health reply is `{"status":"ok"}`. If the proxy is waiting on the app, 
 - Both keys are generated randomly by `setup.sh`. They represent shared roles, not audited individual staff accounts. Staff sessions expire after eight hours or an app restart. Sign out on shared computers. Use separate staff accounts and a managed identity provider before expanding beyond a small trusted team. Reviewers are trusted with all submitted audio.
 - To rotate a key, generate a new high-entropy value privately, update `.env` and run `docker compose up -d --force-recreate app`. Restart the proxy after replacing the app if necessary. Do not print configuration containing secrets to a public log.
 
-Volunteer sign-in is independent of staff keys. HTTPS deployments issue a secure, HTTP-only, same-site cookie for seven days per sign-in, up to ten active sessions per account. Sign-out revokes that session. A password change replaces the recovery code and signs out other devices. Reset with the username and current recovery code revokes all sessions. Passwords use scrypt with random salts. No SMTP account, verification email, telephone number or government ID is involved. A username is not proof of real-world identity. Account names are private. Restrict access to admins, database storage and backups. Sign-in attempts are rate limited in the single server process. Shared IPs may hit limits during group sign-ups.
+Volunteer sign-in is independent of staff keys. HTTPS deployments issue a secure, HTTP-only, same-site cookie for seven days per sign-in, up to ten active sessions per account. Sign-out revokes that session. A password change replaces the recovery code and signs out other devices. Reset with the username and current recovery code revokes all sessions. Passwords use scrypt with random salts. Sign-in and recovery require no email address, telephone number or government ID. A username is not proof of real-world identity. Account names are private. Restrict access to admins, database storage and backups. Sign-in attempts are rate limited in the single server process. Shared IPs may hit limits during group sign-ups.
 
 ## Launch checklist
 

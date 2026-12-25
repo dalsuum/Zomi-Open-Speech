@@ -1,0 +1,11 @@
+# Optional overlay. The app gains outbound access only when this file is enabled.
+services:
+  app:
+    environment:
+      CERT_SMTP_HOST: ${CERT_SMTP_HOST:-smtp.gmail.com}
+      CERT_SMTP_PORT: ${CERT_SMTP_PORT:-465}
+      CERT_SMTP_USER: ${CERT_SMTP_USER:?Set the certificate sender mailbox}
+      CERT_SMTP_PASSWORD: ${CERT_SMTP_PASSWORD:?Set the certificate sender credential}
+    networks: [backend, certificate_outbound]
+networks:
+  certificate_outbound: {}
