@@ -24,6 +24,7 @@ from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
 import accounts
+import staff
 import certificates
 import certificate_pdf
 from audio_io import AudioIssue, MAX_BYTES, prepare, wav
@@ -40,7 +41,7 @@ ADMIN = os.getenv("ADMIN_KEY", "")
 REVIEWER = os.getenv("REVIEW_KEY", "")
 QUOTA = int(os.getenv("MAX_AUDIO_MB", "4096")) * 1024 * 1024
 POLICY = "ctd-open-1"
-STAFF_TTL = 8*3600
+STAFF_TTL = staff.LIFETIME
 SESSION = "__Host-voice" if SECURE else "voice"
 ACCOUNT = "__Host-volunteer" if SECURE else "volunteer"
 TEAM = "__Host-staff" if SECURE else "staff"
@@ -114,8 +115,9 @@ def boot():
     with db() as c:
         c.commit()
         c.execute("PRAGMA journal_mode=WAL")
-        c.executescript(SCHEMA + accounts.SCHEMA + certificates.SCHEMA)
+        c.executescript(SCHEMA + accounts.SCHEMA + certificates.SCHEMA + staff.SCHEMA)
     with db(True) as c:
+        staff.migrate(c)
         c.execute("DELETE FROM sessions")
         c.execute("DELETE FROM volunteer_sessions WHERE expires<=?",(now(),))
         if c.execute("SELECT COUNT(*) FROM prompts").fetchone()[0] == 0:
@@ -242,17 +244,13 @@ def cookie(res, name, secret, age=365*86400):
     res.set_cookie(name,secret,max_age=age,httponly=True,secure=SECURE,samesite="strict",path="/")
 
 
-def role(req, admin=False):
-    token = req.cookies.get(TEAM,"")
-    if not token:
-        fail("login",401)
+def actor(c, req, permission=None):
+    return staff.current(c, req.cookies.get(TEAM,""), permission, req.headers.get("x-team-member"))
+
+
+def check_team(req, permission):
     with db() as c:
-        row=c.execute("SELECT role FROM sessions WHERE token=? AND expires>?",(digest(token), now())).fetchone()
-    if not row:
-        fail("login",401)
-    if admin and row[0]!="admin":
-        fail("admin",403)
-    return row[0]
+        actor(c, req, permission)
 
 
 def catalogue(c, staff=False):
@@ -475,20 +473,15 @@ async def submit(pid:int, req:Request):
     return await run_in_threadpool(submit_approved_format,pid,secret,data,req.headers.get("x-tts")=="yes")
 
 
-def get_audio(uid, req=None):
+@app.get("/api/mine/{uid}")
+def personal_audio(uid:str,req:Request):
     with db() as c:
-        speaker = volunteer(c,req)["speaker"] if req is not None else None
+        speaker = volunteer(c,req)["speaker"]
         row=c.execute("""SELECT a.pcm,c.rate FROM clips c JOIN audio a ON a.id=c.id
-            WHERE c.id=? AND (? IS NULL OR c.speaker=?)""",
-            (uid,speaker,speaker)).fetchone()
+            WHERE c.id=? AND c.speaker=?""",(uid,speaker)).fetchone()
     if not row:
         fail("missing",404)
     return Response(wav(row["pcm"],row["rate"],row["rate"]),media_type="audio/wav")
-
-
-@app.get("/api/mine/{uid}")
-def personal_audio(uid:str,req:Request):
-    return get_audio(uid,req)
 
 
 @app.delete("/api/mine/{uid}")
@@ -500,37 +493,82 @@ def withdraw(uid:str,req:Request):
             fail("missing",404)
     return {"ok":True}
 
+@app.get("/api/team/status")
+def team_status():
+    with db() as c:
+        return {"named":staff.named(c)}
+
+
 @app.post("/api/team/login")
 async def login(req: Request, response: Response):
     if not allow(req,"login",12,300):
         fail("rate",429)
-    value=(await fields(req)).get("key","")
-    if not isinstance(value,str) or not value.isascii():
-        fail("login",401)
-    tier = "admin" if secrets.compare_digest(value,ADMIN) else (
-        "reviewer" if REVIEWER and secrets.compare_digest(value,REVIEWER) else None)
-    if not tier:
-        fail("login",401)
-    token=secrets.token_urlsafe(32)
-    with db(True) as c:
-        c.execute("DELETE FROM sessions WHERE expires<=? OR token=?",(now(),digest(req.cookies.get(TEAM,""))))
-        c.execute("INSERT INTO sessions VALUES(?,?,?)",(digest(token),tier,now()+STAFF_TTL))
+    token,tier=await run_in_threadpool(staff.login,db,await fields(req),req.cookies.get(TEAM,""),ADMIN,REVIEWER)
     cookie(response,TEAM,token,STAFF_TTL)
     return {"role":tier}
+
+
+@app.post("/api/team/activate")
+async def activate_member(req:Request):
+    if not allow(req,"team-activate",10,300):
+        fail("rate",429)
+    return await run_in_threadpool(staff.activate,db,await fields(req))
+
+
+@app.post("/api/team/password")
+async def team_password(req:Request,response:Response):
+    if not allow(req,"team-password",8,300):
+        fail("rate",429)
+    result=await run_in_threadpool(staff.change_password,db,await fields(req),
+                                   req.cookies.get(TEAM,""),req.headers.get("x-team-member"))
+    cookie(response,TEAM,"",0)
+    return result
 
 
 @app.post("/api/team/logout")
 def logout(req: Request, response: Response):
     with db(True) as c:
+        user=actor(c,req)
+        staff.log(c,user,"access","Signed out")
         c.execute("DELETE FROM sessions WHERE token=?",(digest(req.cookies.get(TEAM,"")),))
     cookie(response,TEAM,"",0)
     return {"ok":True}
 
 
+@app.get("/api/team/staff")
+def team_list(req:Request):
+    with db() as c:
+        actor(c,req,"manage")
+        return {"members":staff.members(c)}
+
+
+@app.post("/api/team/staff",status_code=201)
+async def team_add(req:Request):
+    data=await fields(req)
+    with db(True) as c:
+        return staff.create(c,actor(c,req,"manage"),data)
+
+
+@app.post("/api/team/staff/{member_id}")
+async def team_manage(member_id:int,req:Request):
+    data=await fields(req)
+    with db(True) as c:
+        return staff.manage(c,actor(c,req,"manage"),member_id,data)
+
+
+@app.get("/api/team/activity")
+def team_activity(req:Request,member:int|None=None,category:str="",before:int=0):
+    with db() as c:
+        actor(c,req,"manage")
+        if not 0<=before<2**63 or (member is not None and not 0<=member<2**63):
+            fail("input")
+        return staff.activity(c,member,category,before)
+
+
 @app.get("/api/team/volunteers")
 def roster(req: Request, after:int=0):
-    role(req,True)
-    with db() as c:
+    with db(True) as c:
+        user=actor(c,req,"roster")
         rows = [dict(r) for r in c.execute("""SELECT a.speaker AS seq, a.name, s.alias, a.created,
             COUNT(k.id) AS submitted,
             SUM(CASE WHEN k.status IN ('stt','both') THEN 1 ELSE 0 END) AS approved,
@@ -539,15 +577,17 @@ def roster(req: Request, after:int=0):
             FROM accounts a JOIN speakers s ON a.speaker=s.id LEFT JOIN clips k ON k.speaker=a.speaker
             WHERE a.speaker>? GROUP BY a.speaker ORDER BY a.speaker LIMIT 51""", (after,))]
         total = c.execute("SELECT COUNT(*) FROM accounts").fetchone()[0]
+        staff.log(c,user,"data","Viewed volunteer list",count=min(50,len(rows)))
     return {"people": rows[:50], "total": total, "more": len(rows)>50}
 
 
 @app.get("/api/team/overview")
 def overview(req:Request, after:int=0, show:str="waiting"):
-    tier=role(req)
     if show not in ("waiting","accepted"):
         fail("input")
     with db() as c:
+        user=actor(c,req)
+        permissions=staff.PERMISSIONS[user["role"]]
         items=catalogue(c,True)
         flags={}
         for r in c.execute("SELECT prompt,reason,COUNT(*) AS total FROM flags GROUP BY prompt,reason"):
@@ -559,25 +599,31 @@ def overview(req:Request, after:int=0, show:str="waiting"):
              FROM clips c JOIN speakers s ON c.speaker=s.id JOIN prompts p ON p.id=c.prompt
              WHERE c.rowid>? AND ((?='waiting' AND c.status='waiting') OR
                        (?='accepted' AND c.status IN ('stt','both')))
-             ORDER BY c.rowid LIMIT 51""",(after,show,show))]
+             ORDER BY c.rowid LIMIT 51""",(after,show,show))] if "review" in permissions else []
         voices=[dict(r) for r in c.execute("""SELECT s.alias, COUNT(*) AS clips FROM clips c
              JOIN speakers s ON c.speaker=s.id JOIN prompts p ON p.id=c.prompt
              WHERE c.status='both' AND c.tts=1 AND c.clean=1 AND p.active=1 AND p.verified=1
-             GROUP BY s.id ORDER BY clips DESC""")]
+             GROUP BY s.id ORDER BY clips DESC""")] if "export" in permissions else []
         used=c.execute("SELECT COALESCE(SUM(size),0) FROM clips").fetchone()[0]
-    return dict(role=tier, queue=queue[:50], more=len(queue)>50, voices=voices, items=items,
+    return dict(role=user["role"], member=user, permissions=permissions, queue=queue[:50], more=len(queue)>50, voices=voices, items=items,
                 topics=TOPICS, used=used, quota=QUOTA)
 
 
 @app.get("/api/team/hear/{uid}")
 def team_audio(uid:str,req:Request):
-    role(req)
-    return get_audio(uid)
+    with db(True) as c:
+        user=actor(c,req,"review")
+        row=c.execute("""SELECT a.pcm,c.rate,c.prompt FROM clips c JOIN audio a ON a.id=c.id
+                         WHERE c.id=?""",(uid,)).fetchone()
+        if not row:
+            fail("missing",404)
+        staff.log(c,user,"data","Requested clip audio",uid,prompt=row["prompt"])
+    return Response(wav(row["pcm"],row["rate"],row["rate"]), media_type="audio/wav")
 
 
 @app.post("/api/team/review/{uid}")
 async def review(uid:str,req: Request):
-    tier=role(req)
+    check_team(req,"review")
     obj=await fields(req)
     choice=obj.get("choice")
     reason=obj.get("reason")
@@ -589,7 +635,8 @@ async def review(uid:str,req: Request):
     elif obj.get("checked") is not True:
         fail("check")
     with db(True) as c:
-        row=c.execute("""SELECT c.*,p.active,p.verified FROM clips c JOIN prompts p ON c.prompt=p.id
+        user=actor(c,req,"review")
+        row=c.execute("""SELECT c.*,p.active,p.verified,p.word FROM clips c JOIN prompts p ON c.prompt=p.id
               WHERE c.id=?""",(uid,)).fetchone()
         if not row or row["status"]=="retry" or row["status"]!=obj.get("previous"):
             fail("changed",409)
@@ -605,13 +652,16 @@ async def review(uid:str,req: Request):
             c.execute("DELETE FROM audio WHERE id=?",(uid,))
             c.execute("UPDATE clips SET digest=NULL,size=0 WHERE id=?",(uid,))
         c.execute("UPDATE clips SET status=?,reason=?,reviewed_by=?,reviewed=? WHERE id=?",
-                  (choice,reason,tier,now(),uid))
+                  (choice,reason,user["username"] or user["role"],now(),uid))
+        label={"stt":"Approved STT","both":"Approved STT + TTS","retry":"Requested retake"}[choice]
+        staff.log(c,user,"review",label,uid,word=row["word"],prompt=row["prompt"],
+                  previous=row["status"],current=choice,reason=reason)
     return {"ok":True}
 
 
 @app.post("/api/team/prompt/{pid}/edit")
 async def edit_prompt(pid:int, req:Request):
-    role(req, True)
+    check_team(req,"words")
     obj=await fields(req)
     before=obj.get("before")
     if not isinstance(before,dict) or not all(isinstance(obj.get(k),str) for k in ("word","text")):
@@ -621,6 +671,7 @@ async def edit_prompt(pid:int, req:Request):
     except ValueError as exc:
         fail(str(exc))
     with db(True) as c:
+        user=actor(c,req,"words")
         p=c.execute("""SELECT p.*, COALESCE(v.first_id,p.id) AS first_id,
                     COUNT(CASE WHEN c.status IN ('stt','both') THEN 1 END) AS approved,
                     COUNT(CASE WHEN c.status='waiting' THEN 1 END) AS waiting
@@ -640,6 +691,7 @@ async def edit_prompt(pid:int, req:Request):
         if p["text"]==text:
             # The exact transcript is unchanged. The focus word is a coverage label.
             c.execute("UPDATE prompts SET word=? WHERE id=?",(word,pid))
+            staff.log(c,user,"words","Edited focus word",f"Prompt #{pid}",previous=p["word"],current=word)
             return {"id":pid,"revised":False}
         if (p["approved"] or p["waiting"]) and obj.get("confirmRevision") is not True:
             fail("confirmRevision",409)
@@ -650,19 +702,23 @@ async def edit_prompt(pid:int, req:Request):
                  VALUES(?,?,?,?,?)""",(p["topic"],word,text,p["goal"],p["active"])).lastrowid
         c.execute("INSERT INTO prompt_revisions(prompt,previous,first_id,created) VALUES(?,?,?,?)",
                   (new_id,pid,p["first_id"],now()))
+        staff.log(c,user,"words","Revised sentence",f"Prompt #{pid} → #{new_id}",
+                  previous=p["word"]+" · "+p["text"],current=word+" · "+text)
     return {"id":new_id,"revised":True}
 
 
 @app.post("/api/team/prompt/{pid}")
 async def change_prompt(pid:int,req:Request):
-    role(req,True)
+    check_team(req,"words")
     obj=await fields(req)
     with db(True) as c:
+        user=actor(c,req,"words")
         p=c.execute("SELECT * FROM prompts WHERE id=?",(pid,)).fetchone()
         if not p:
             fail("missing",404)
         if obj.get("clear_flags") is True:
-            c.execute("DELETE FROM flags WHERE prompt=?",(pid,))
+            count=c.execute("DELETE FROM flags WHERE prompt=?",(pid,)).rowcount
+            staff.log(c,user,"words","Resolved reports",f"#{pid} · "+p["word"],count=count)
             return {"ok":True}
         goal=obj.get("goal",p["goal"])
         active=obj.get("active",bool(p["active"]))
@@ -674,26 +730,37 @@ async def change_prompt(pid:int,req:Request):
             c.execute("UPDATE prompts SET goal=?,active=? WHERE id=?",(goal,int(active),pid))
         except sqlite3.IntegrityError:
             fail("conflict",409)
+        if p["goal"]!=goal:
+            staff.log(c,user,"words","Changed speaker goal",f"#{pid} · "+p["word"],previous=p["goal"],current=goal)
+        if bool(p["active"])!=active:
+            staff.log(c,user,"words","Activated prompt" if active else "Paused prompt",f"#{pid} · "+p["word"])
         if p["active"] and not active:
             certificates.award(c)
     return {"ok":True}
 
 
-def insert_prompts(rows):
+def insert_prompts(req, rows, batch=False):
     # Hold the write lock from the capacity check through the final insert.
     with db(True) as c:
+        user=actor(c,req,"words")
         if c.execute("SELECT COUNT(*) FROM prompts WHERE active=1").fetchone()[0]+len(rows)>2000:
             fail("limit")
         try:
             sql="INSERT INTO prompts(topic,word,text,goal) VALUES(?,?,?,?)"
-            return [c.execute(sql,row).lastrowid for row in rows]
+            ids=[c.execute(sql,row).lastrowid for row in rows]
         except sqlite3.IntegrityError:
             fail("conflict",409)
+        if batch:
+            staff.log(c,user,"words","Imported CSV",f"Prompts #{ids[0]}–#{ids[-1]}",count=len(ids))
+        else:
+            topic,word,sentence,goal=rows[0]
+            staff.log(c,user,"words","Added word",f"#{ids[0]} · {word}",sentence=sentence,topic=topic,goal=goal)
+        return ids
 
 
 @app.post("/api/team/prompt", status_code=201)
 async def add_prompt(req:Request):
-    role(req,True)
+    check_team(req,"words")
     obj=await fields(req)
     if obj.get("permission") is not True:
         fail("rights")
@@ -701,12 +768,12 @@ async def add_prompt(req:Request):
         row=prompt_row(obj.get("topic"),obj.get("word"),obj.get("text"),obj.get("goal"))
     except ValueError as exc:
         fail(str(exc))
-    return {"id":insert_prompts([row])[0]}
+    return {"id":insert_prompts(req,[row])[0]}
 
 
 @app.post("/api/team/import")
 async def import_batch(req: Request):
-    role(req,True)
+    check_team(req,"words")
     obj=await fields(req,200000)
     if not isinstance(obj.get("csv"),str) or obj.get("permission") is not True:
         fail("rights")
@@ -714,17 +781,18 @@ async def import_batch(req: Request):
         rows=parse_csv(obj["csv"])
     except (ValueError,csv.Error) as e:
         fail(str(e))
-    insert_prompts(rows)
+    insert_prompts(req,rows,True)
     return {"count":len(rows)}
 
 
 @app.get("/api/team/plan.csv")
 def plan_csv(req:Request):
-    role(req)
     out=io.StringIO(newline="")
     w=csv.writer(out)
     w.writerow(["topic","word","text","goal","approved","waiting","needed","verified"])
-    with db() as c:
+    with db(True) as c:
+        user=actor(c,req)
+        staff.log(c,user,"data","Generated coverage CSV")
         for p in catalogue(c):
             w.writerow([p[k] for k in ("topic","word","text","goal","approved","waiting")]+[
                 max(0,p["goal"]-p["approved"]),p["verified"]])
@@ -795,13 +863,21 @@ prompt provenance, coverage and split counts. Review every release for personal 
 
 @app.get("/api/team/export/{task}")
 def export(task:str,req:Request,voice:str=""):
-    role(req,True)
+    check_team(req,"export")
     if task not in ("tts","stt") or (task=="tts" and not re.fullmatch("zo_[a-f0-9]{12}",voice)):
         fail("voice")
     if not EXPORT_LOCK.acquire(blocking=False):
         fail("busy",409)
     try:
         f=archive(task,voice)
+        # A large ZIP can outlive a staff session. Re-check before handing it out.
+        try:
+            with db(True) as c:
+                user=actor(c,req,"export")
+                staff.log(c,user,"data","Generated "+task.upper()+" ZIP",voice if task=="tts" else "STT dataset")
+        except BaseException:
+            f.close()
+            raise
     finally:
         EXPORT_LOCK.release()
     filename="zomi-ctd-"+task+("-"+voice if task=="tts" else "")+".zip"

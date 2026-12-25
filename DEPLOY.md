@@ -15,7 +15,7 @@ The script uses Docker Compose v2 with `--wait`, Python 3 and curl. It uses sudo
 
 The first start adds missing tables and issues a private certificate to each volunteer who has already submitted all current active sentences. The issue date is the day the app creates the certificate. Unclaimed speaker IDs and recordings stay intact and keep the original consent and dataset split. Registration can link an earlier speaker once, either via an explicit selection with the previous cookie or via the previous 43-character code. The link retires the old credential. It cannot merge two existing accounts. Old guest APIs are retired. Do not run the anonymous version against this database after migration. If rollback is essential, preserve the current database and new submissions, isolate the service and rehearse a restore from the pre-upgrade snapshot.
 
-In a private browser window verify sign-in appears, create a volunteer account and save its one-use recovery code. Sign in, inspect the dashboard, then sign out and check that `/#record` shows sign-in again. Test on a phone and a second device. In `/team` the admin has a **Volunteers** tab with names and contribution counts. Reviewers must not see that tab. Do not copy the roster to any public dataset.
+For individual staff accounts, [create the owner](#manage-access) after the upgrade. In a private browser window verify sign-in appears, create a volunteer account and save its one-use recovery code. Sign in, inspect the dashboard, then sign out and check that `/#record` shows sign-in again. Test on a phone and a second device. In `/team` the admin has a **Volunteers** tab with names and contribution counts. Reviewers must not see that tab. Do not copy the roster to any public dataset.
 
 ## Certificate email
 
@@ -61,11 +61,42 @@ Expected health reply is `{"status":"ok"}`. If the proxy is waiting on the app, 
 ## Manage access
 
 - Open `https://voice.example.org/` to contribute. Each volunteer registers with a name, username and password before recording. Share this root address after completing the pilot checks.
-- Open `https://voice.example.org/team` on a trusted device. Read `.env` privately on the VM. `ADMIN_KEY` grants prompt editing, human review and release generation. `REVIEW_KEY` grants listening and review with viewing access to the plan. Give only the reviewer key to trusted reviewers via a secure channel. Do not post keys, logs containing keys or screenshots of settings in GitHub.
-- Both keys are generated randomly by `setup.sh`. They represent shared roles, not audited individual staff accounts. Staff sessions expire after eight hours or an app restart. Sign out on shared computers. Use separate staff accounts and a managed identity provider before expanding beyond a small trusted team. Reviewers are trusted with all submitted audio.
-- To rotate a key, generate a new high-entropy value privately, update `.env` and run `docker compose up -d --force-recreate app`. Restart the proxy after replacing the app if necessary. Do not print configuration containing secrets to a public log.
 
-Volunteer sign-in is independent of staff keys. HTTPS deployments issue a secure, HTTP-only, same-site cookie for seven days per sign-in, up to ten active sessions per account. Sign-out revokes that session. A password change replaces the recovery code and signs out other devices. Reset with the username and current recovery code revokes all sessions. Passwords use scrypt with random salts. Sign-in and recovery require no email address, telephone number or government ID. A username is not proof of real-world identity. Account names are private. Restrict access to admins, database storage and backups. Sign-in attempts are rate limited in the single server process. Shared IPs may hit limits during group sign-ups.
+### Create the owner once
+
+After the new app is running, use a private terminal in your Compose project directory. Anyone who previously received a shared key could know it, so only a VM operator can create the owner.
+
+```bash
+cd ~/Zomi-Open-Speech
+sudo docker compose exec app python -m staff owner
+```
+
+Enter a display name, a unique username (3–32 characters, starting with a letter or digit) and a password of 15–256 characters twice. The password prompt is hidden. Save the username privately for recovery. For a local Python installation use `python3 -m staff owner` from the checkout with the same `DATA_DIR` as the running server.
+
+**Creating the owner ends all staff sessions and permanently retires both shared keys in this database.** Until that step, the existing keys still work and activity is attributed to a shared role. Keep the original `.env` for startup and never share it. Existing volunteers, recordings, approvals and certificates remain in place. Use only the new code with this database. Restoring a pre-owner backup can re-enable shared access, so check staff access before reopening traffic.
+
+### Give each person their own account
+
+1. Reload `/team` and sign in with the owner's username and password. Open **Team access → + Add member**. Choose a display name, unique username and role. Team usernames are separate from volunteer usernames.
+2. Choose **Create invitation**. Give the username and one-time code to that person privately through a trusted channel. The code appears once and expires in 24 hours. No email is sent. Use **Reissue code** if necessary.
+3. The invited person opens `/team`, chooses **Activate account**, enters the username without `@` and the code, and sets their own password. They can then sign in. Each person should have one account and keep their password private.
+
+| Role | Review audio | Edit word plan | Volunteer names and dataset exports | Manage accounts and read activity |
+| --- | --- | --- | --- | --- |
+| Owner | Yes | Yes | Yes | Yes |
+| Admin | Yes | Yes | Yes | No |
+| Word editor | No | Yes | No | No |
+| Reviewer | Yes | No | No | No |
+
+All four roles can read the word plan and download coverage CSV. **Change role**, **Disable** and **Reset password** revoke that person's sessions. A password reset invalidates their password and issues a new code. A role change replaces a pending invitation. Disabling preserves history. **Enable** restores a previously activated account or issues a new invitation if activation is required. Each member can **Change password** to sign out all their own devices. Staff sessions expire after eight hours or on restart.
+
+The owner can filter **Activity log** by member and action category or use **Activity** on a member's row. The log records the role at the time, the affected item and relevant changes. A clip request or a generated ZIP does not prove playback or a completed download. The log starts with this upgrade. Shared-key actions cannot be assigned retroactively. Only the owner can read this log in the app. Protect VM and backup access separately.
+
+If the owner forgets their password, use `sudo docker compose exec app python -m staff reset-owner` in the same directory. Enter the original username and a new password. This signs out the owner without re-enabling shared keys. The owner cannot be disabled or replaced from the web dashboard. VM operations appear under **VM operator**.
+
+### Volunteer access
+
+Volunteer sign-in is independent of team accounts. HTTPS deployments issue a secure, HTTP-only, same-site cookie for seven days per sign-in, up to ten active sessions per account. Sign-out revokes that session. A password change replaces the recovery code and signs out other devices. Reset with the username and current recovery code revokes all sessions. Passwords use scrypt with random salts. Sign-in and recovery require no email address, telephone number or government ID. A username is not proof of real-world identity. Account names are private. Restrict access to admins, database storage and backups. Sign-in attempts are rate limited in the single server process. Shared IPs may hit limits during group sign-ups.
 
 ## Launch checklist
 
@@ -92,10 +123,10 @@ test -s "$backup.partial"
 mv "$backup.partial" "$backup"
 ```
 
-Rehearse restores on an isolated VM with no public traffic. Stop the application before replacing the database. Retain the previous database and its WAL sidecars as a set, then install a validated standalone snapshot into a fresh volume with owner UID/GID 10001 and filename `community.sqlite3`. Check integrity, staff access, clips and recent withdrawals before putting it back into service. A restore can otherwise bring deleted clips back. Never run `docker compose down -v` on a live collection unless deliberately retiring all data.
+Backups preserve staff accounts and activity, remove live sessions and invalidate outstanding invitation codes. Reissue pending invitations and check for accounts disabled since the snapshot. Rehearse restores on an isolated VM with no public traffic. Stop the application before replacing the database. Retain the previous database and its WAL sidecars as a set, then install a validated standalone snapshot into a fresh volume with owner UID/GID 10001 and filename `community.sqlite3`. Check integrity, staff access, clips and recent withdrawals before putting it back into service. A restore can otherwise bring deleted clips back. Never run `docker compose down -v` on a live collection unless deliberately retiring all data.
 
 For upgrades follow the instructions above, then repeat the health and consent checks. Restarting the app ends active staff sessions.
 
 ## Limits
 
-The provided Compose stack is for a single VM. The app runs one worker on a private Docker network and trusts only traffic arriving there from the bundled proxy. Do not attach arbitrary containers to that network or publish the app port. Exporting uses CPU, temporary disk and a read snapshot. For sustained high concurrency or many gigabytes, migrate to a job queue, private object storage, a managed database and per-user staff access. Plan a separate, reviewed publication workflow for any external dataset hub.
+The provided Compose stack is for a single VM. The app runs one worker on a private Docker network and trusts only traffic arriving there from the bundled proxy. Do not attach arbitrary containers to that network or publish the app port. Exporting uses CPU, temporary disk and a read snapshot. For sustained high concurrency or many gigabytes, migrate to a job queue, private object storage, a managed database and centralized identity management. Plan a separate, reviewed publication workflow for any external dataset hub.

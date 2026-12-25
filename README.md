@@ -15,6 +15,7 @@
 - **[My certificate](CONTRIBUTING.md#your-certificate)** tracks your own recordings. Submit every active sentence to earn a private PDF. Download it from **My account** or verify an email address for automatic delivery when the [host enables email](DEPLOY.md#certificate-email).
 - **Tedim speakers and teachers** can check [the starter sentences](prompts.csv) or propose independent, openly licensed additions. Correct the sentence before gathering more voices for it.
 - **Reviewers** listen, check the exact text and accept or request a new take. Project-specific TTS training requires a separate opt-in and clean audio.
+- **[Team access](DEPLOY.md#manage-access)** lets the owner invite admins, word editors and reviewers, revoke access and filter the private activity log by person or type of work.
 - **Hosts** run the recorder on a single HTTPS domain. Share the root URL with volunteers, never a staff key. This repository contains source code and draft prompts. Existing operators should follow the [account upgrade steps](DEPLOY.md#upgrade-an-existing-collection).
 
 The initial plan has **80 draft target words in 8 themes**, each in context. The starting goal of 5 different profiles per word is 400 accepted readings. This is a collection pilot, not a trained voice model or an exhaustive phonetic inventory. The queue prioritizes words with fewer contributions relative to their goal. Pending clips reserve room. Only human approvals advance the goal.
@@ -30,7 +31,7 @@ python -m pip install -r requirements.txt
 bash start-local.sh
 ```
 
-Visit [the recorder](http://127.0.0.1:8000/) on the same machine. [The team portal](http://127.0.0.1:8000/team) uses the temporary key printed in the terminal. A phone connecting to a remote server needs HTTPS. No paid AI API, GPU, remotely hosted fonts or third-party analytics are needed.
+Visit [the recorder](http://127.0.0.1:8000/) on the same machine. [The team portal](http://127.0.0.1:8000/team) accepts the temporary key printed in the terminal until you configure the owner. A phone connecting to a remote server needs HTTPS. No paid AI API, GPU, remotely hosted fonts or third-party analytics are needed.
 
 ## Develop
 
@@ -40,7 +41,7 @@ python -m unittest discover -s tests -v
 node --test tests/*.test.cjs
 ```
 
-`site/` contains the English and Burmese browser interface and microphone capture code. `server.py` handles the API, consent, review and export. `accounts.py` handles volunteer identities, password hashing and sessions. The administrator roster links private names to speaker IDs. Reviewers and exports use only the IDs. `prompts.py` validates the CSV vocabulary plan. `audio_io.py` checks short WAVs and prepares clean exports. Tests use silent fixtures and mocked successful signal checks. Always test with real native speakers on target devices before a public drive.
+`site/` contains the English and Burmese browser interface and microphone capture code. `server.py` handles the API, consent, review and export. `staff.py` handles team access, invitations and activity. `accounts.py` handles volunteer identities, password hashing and sessions. The administrator roster links private names to speaker IDs. Reviewers and exports use only the IDs. `prompts.py` validates the CSV vocabulary plan. `audio_io.py` checks short WAVs and prepares clean exports. Tests use silent fixtures and mocked successful signal checks. Always test with real native speakers on target devices before a public drive.
 
 ## Sharing
 

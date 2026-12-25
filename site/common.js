@@ -57,6 +57,7 @@ async function api(route,body,method,headers={}){
  if(body instanceof Blob){options.body=body}
  else if(body!==undefined){options.headers["Content-Type"]="application/json";options.body=JSON.stringify(body)}
  if(document.body.classList.contains("studio")&&info.speaker)options.headers["X-Speaker"]=info.speaker;
+ if(route.startsWith("team/")&&document.body.dataset.member)options.headers["X-Team-Member"]=document.body.dataset.member;
  const res=await fetch("/api/"+route,options);
  const result=await res.json().catch(()=>({detail:"network"}));
  if(res.status===401&&result.detail==="signin"&&document.body.classList.contains("studio"))leaveStudio();

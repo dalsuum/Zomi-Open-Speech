@@ -1,28 +1,32 @@
 "use strict";
 let model,selected,heard=false,cursor=0,section="queue",busy=false;
-const messages={login:"Sign in with a valid team key.",admin:"An administrator key is required.",rate:"Too many attempts. Wait a few minutes.",
+const messages={login:"Check your sign-in details and try again.",admin:"Your role does not allow this action.",rate:"Too many attempts. Wait a few minutes.",
  conflict:"Another active prompt already uses that word or sentence. Nothing was changed.",disabled:"This prompt is paused.",empty:"No eligible clips yet.",
  promptChanged:"This prompt or its recordings changed. Close this window, refresh the list and review the latest version.",
  confirmRevision:"Confirm how to handle the existing recordings.",unchanged:"Change the word or sentence before saving.",
  changed:"This clip has changed. Refresh the queue.",busy:"An export is already being built.",storage:"Not enough space for this export.",
  rights:"Confirm that you can share the text for training and public release under CC BY 4.0.",limit:"The pilot supports 2,000 active prompts. Pause unused prompts first."};
+function can(permission){return model?.permissions?.includes(permission)}
 function loginForm(){
+ resetStaffUI();delete document.body.dataset.member;
  closeModal();
  $("hear").pause();$("hear").removeAttribute("src");$("hear").load();$("password").value="";
  $("panel").hidden=$("logout").hidden=true;$("login").hidden=$("back").hidden=false;
  for(const id of ["plan","list","voice","read","alias","details","stats","totals","roster"])$(id).replaceChildren();
- model=selected=null;cursor=0;section="queue"
+ model=selected=null;cursor=0;section="queue";
+ $("csv").value=$("csvFile").value="";$("rights").checked=false;
+ $("state").value="waiting";$("which").value="current";$("search").value=""
 }
 async function work(fn){
  if(busy)return;
  busy=true;notify();
- try{await fn()}catch(e){if(e.status===401)loginForm();notify(messages[e.message]||e.message)}
+ try{await fn()}catch(e){if(e.status===401&&e.message==="login")await showLogin();notify(messages[e.message]||e.message)}
  finally{busy=false}
 }
 let rosterCursor=0, rosterNext=0;
 async function listVolunteers(after){
  const roster=await api("team/volunteers?after="+after);
- if(model?.role!=="admin"||section!=="volunteers")return;
+ if(!can("roster")||section!=="volunteers")return;
  rosterCursor=after;
  rosterNext=roster.people.at(-1)?.seq||0;
  $("rosterTitle").textContent="Volunteers · "+roster.total;
@@ -68,12 +72,18 @@ $("verified").onchange=enable;
 function display(){
  const {items,queue,voices,role,used,quota}=model;
  $("login").hidden=$("back").hidden=true;$("panel").hidden=$("logout").hidden=false;
- $$(".manager").forEach(n=>n.hidden=role!=="admin");
- if(role==="admin"){
+ document.body.dataset.member=String(model.member.id||0);
+ $$(".manager").forEach(n=>n.hidden=!can("words"));
+ $$("[data-need]").forEach(n=>n.hidden=!can(n.dataset.need));
+ $("staffPassword").hidden=!model.member.id;
+ $("ownerSetup").hidden=!!model.member.id||role!=="admin";
+ if(document.querySelector('[data-section="'+section+'"]').hidden)section="library";
+ if(can("words")){
    $("newTopic").replaceChildren(...model.topics.map(t=>new Option(t[0].toUpperCase()+t.slice(1),t,t==="other",t==="other")));
    $("csvTopics").textContent="Available topics include "+model.topics.join(", ")+"."
  }
- $("stats").textContent=role.toUpperCase()+" · "+(used/1048576).toFixed(1)+" / "+Math.round(quota/1048576)+" MB audio";
+ const identity=model.member.username?model.member.name+" (@"+model.member.username+")":"Shared key";
+ $("stats").textContent=identity+" · "+roleLabels[role]+" · "+(used/1048576).toFixed(1)+" / "+Math.round(quota/1048576)+" MB audio";
  $("totals").replaceChildren(counter(items.reduce((n,x)=>n+x.waiting,0),"Waiting"),counter(items.reduce((n,x)=>n+(x.active?x.approved:0),0),"Eligible recordings"),counter(items.filter(x=>Object.keys(x.flags).length).length,"Flagged prompts"));
  $("first").hidden=!cursor;$("next").hidden=!model.more;
  const buttons=queue.map(item=>{
@@ -91,7 +101,9 @@ function display(){
 async function reload(){
  model=await api("team/overview?show="+$("state").value+"&after="+cursor);
  if(cursor&&!model.queue.length){cursor=0;return reload()}
- display();if(section==="volunteers")await listVolunteers(rosterCursor)
+ display();
+ if(section==="volunteers")await listVolunteers(rosterCursor);
+ if(section==="staff"||section==="activity")await loadStaff(section)
 }
 let editing=null;
 const tidy=s=>s.normalize("NFC").trim().replace(/\s+/gu," ");
@@ -119,7 +131,7 @@ function editPreview(){
    (p.active?"The new sentence will be available for recording as a draft.":"The corrected draft will stay paused until you activate it.")
 }
 function openPrompt(p={}){
- if(busy||model.role!=="admin")return;
+ if(busy||!can("words"))return;
  editing=p;
  $("editPrompt").reset();
  const adding=p.id==null;
@@ -192,7 +204,7 @@ function drawPlan(){
    const flags=Object.entries(p.flags);
    if(flags.length)desc.append(el("p","Reported · "+flags.map(([k,n])=>k+" × "+n).join(", "),"caution"));
    const adjust=obj=>work(async()=>{await api("team/prompt/"+p.id,obj);await reload()});
-   if(model.role==="admin"){
+   if(can("words")){
      if(!p.earlier){
        const edit=button("Edit","line small edit",()=>openPrompt(p));
        edit.prepend(icon("edit"));edit.setAttribute("aria-label","Edit "+p.word);acts.append(edit)
@@ -222,13 +234,9 @@ $("search").oninput=$("which").onchange=drawPlan;
 $$("[data-section]").forEach(b=>b.onclick=()=>work(async()=>{
  go(b.dataset.section);
  if(section==="volunteers")await listVolunteers(0);
- else $("roster").replaceChildren()
+ else $("roster").replaceChildren();
+ if(section==="staff"||section==="activity")await loadStaff(section)
 }));
-$("login").onsubmit=e=>{e.preventDefault();work(async()=>{
- const key=$("password").value.trim();$("password").value="";
- await api("team/login",{key});await reload()
-})};
-$("logout").onclick=()=>work(async()=>{await api("team/logout",{});loginForm()});
 $("csvFile").onchange=async()=>{
  const file=$("csvFile").files[0];if(!file)return;
  if(file.size>180000){notify("Select a CSV smaller than 180 kB.");return}
@@ -245,4 +253,3 @@ for(const task of ["tts","stt"])$(task).onclick=()=>{
  const a=el("a");a.href=link;a.download="";document.body.append(a);a.click();a.remove()
 };
 window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
-reload().catch(e=>{if(e.status===401)loginForm();else notify(e.message)});

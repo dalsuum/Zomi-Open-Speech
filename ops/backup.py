@@ -17,6 +17,9 @@ with tempfile.TemporaryDirectory() as folder:
         src.backup(dest,pages=256)
         dest.execute("PRAGMA secure_delete=ON")
         dest.execute("DELETE FROM sessions")
+        if dest.execute("SELECT 1 FROM sqlite_master WHERE name='staff_members'").fetchone():
+            # Old setup codes must not regain access after a restore.
+            dest.execute("UPDATE staff_members SET invitation=NULL,expires=NULL WHERE invitation IS NOT NULL")
         if dest.execute("SELECT 1 FROM sqlite_master WHERE name='volunteer_sessions'").fetchone():
             dest.execute("DELETE FROM volunteer_sessions")
         if dest.execute("SELECT 1 FROM sqlite_master WHERE name='certificate_delivery'").fetchone():

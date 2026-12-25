@@ -20,6 +20,10 @@ After the final submission, choose **Download PDF**. You can also return to **My
 
 For an emailed copy, enter your own Gmail or other email address in **My certificate** if delivery is enabled. Select **Send verification code** and enter the six digits from your inbox within 10 minutes. Once verified, the app sends the PDF when you finish, or immediately if you already finished. **Check delivery** shows the latest status. Check spam before requesting another copy. **Remove email** clears the address from your account. You never need to give the site your mailbox password.
 
+## Join the team
+
+Ask the project owner for a personal invitation. Open `/team`, select **Activate account** and enter your team username and one-time code within 24 hours. Set your own password of at least 15 characters, then sign in. Never post a code or password to an issue. The owner can [assign a role and review activity](DEPLOY.md#manage-access). Use your own account for each decision.
+
 ## Check the language
 
 The first 80 examples are draft material. A native Tedim speaker should review the complete list before a public recruitment drive. Do not assume every speaker who identifies as Zomi uses the same variety. This collection is specifically for Tedim/Tiddim Chin.
@@ -28,7 +32,7 @@ For an existing issue, use **Report** in the recorder, or open a GitHub issue wi
 
 ## Add a word
 
-1. Sign in at `/team` as an admin and choose **Word plan → Add word**.
+1. Sign in at `/team` as an owner, admin or word editor and choose **Word plan → Add word**.
 2. Enter a **Focus word** and a short, natural Tedim **Sentence** that includes it as a whole word. Volunteers read the entire sentence.
 3. Choose a **Topic** and a **Speaker goal** (1–500, default 5). Confirm you can share the sentence for training and public release under CC BY 4.0, then select **Add word**.
 
@@ -51,7 +55,7 @@ greetings,dam,Na dam hiam?,5
 
 ## Correct a word or sentence
 
-Sign in at `/team` as an admin. In **Word plan**, find the current prompt and choose **Edit**. Change **Focus word**, **Sentence** or both, then choose **Save changes**. The focus word must appear as a whole word in the sentence. Check that the phrase sounds natural to a Tedim speaker.
+Sign in at `/team` as an owner, admin or word editor. In **Word plan**, find the current prompt and choose **Edit**. Change **Focus word**, **Sentence** or both, then choose **Save changes**. The focus word must appear as a whole word in the sentence. Check that the phrase sounds natural to a Tedim speaker.
 
 - Changing only the focus word keeps the sentence, recordings and approvals together.
 - Changing the sentence creates a new draft with the same topic, goal and active or paused state. It starts at zero recordings. When there are approved or pending clips, check the counts and confirm before saving. The first approved reading verifies the new sentence.
@@ -59,7 +63,7 @@ Sign in at `/team` as an admin. In **Word plan**, find the current prompt and ch
 
 ## Review clips
 
-Use the reviewer key at `/team`. Play the recording to the end. Check the exact spelling, natural phrasing, matching speech, a single adult voice, permission, absence of music and privacy. The first approval also verifies the sentence. If in doubt, do not approve.
+Sign in at `/team` as a reviewer, admin or owner. Play the recording to the end. Check the exact spelling, natural phrasing, matching speech, a single adult voice, permission, absence of music and privacy. The first approval also verifies the sentence. If in doubt, do not approve.
 
 - **Approve STT** for clear, accurate speech.
 - **STT + TTS** only with specific project consent, low noise, no strong echo, a consistent voice, clean starts and complete endings. The automatic format and level gate cannot verify the speaker or text.

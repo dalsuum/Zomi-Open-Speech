@@ -1,6 +1,7 @@
 *
 !server.py
 !accounts.py
+!staff.py
 !certificates.py
 !certificate_pdf.py
 !audio_io.py

@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-no
 WORKDIR /srv
 COPY requirements.txt .
 RUN python -m pip install --no-cache-dir -r requirements.txt
-COPY server.py accounts.py audio_io.py prompts.py prompts.csv certificates.py certificate_pdf.py ./
+COPY server.py accounts.py staff.py audio_io.py prompts.py prompts.csv certificates.py certificate_pdf.py ./
 RUN python -c "from certificate_pdf import render; assert render(dict(name='Myanmar မြန်မာ',issued=0,words=1,serial='TEST')).startswith(b'%PDF')"
 COPY site ./site
 COPY ops/backup.py ./ops/

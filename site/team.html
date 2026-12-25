@@ -1,33 +1,66 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Review team · Zomi Open Speech</title>
+<title>Team dashboard · Zomi Open Speech</title>
 <link rel="icon" href="/static/mark.svg"><link rel="stylesheet" href="/static/base.css"><link rel="stylesheet" href="/static/team.css">
-<script defer src="/static/common.js"></script><script defer src="/static/team.js"></script></head>
+<script defer src="/static/common.js"></script><script defer src="/static/team.js"></script><script defer src="/static/staff.js"></script></head>
 <body>
 <header><div class="wrap spread teamtop"><a class="brand" href="/"><img src="/static/mark.svg" width="38" height="38" alt="">Zomi Open Speech</a>
 <button class="line small" id="logout" hidden>Sign out</button><a href="/" class="link" id="back">← Volunteers</a></div></header>
 <main class="wrap">
 <div class="note" id="note" hidden role="status"></div>
-<form id="login" class="block login"><h1>Review team</h1><p class="explanation">Use a project key to review Tedim recordings. To contribute your voice, <a class="link" href="/">sign in as a volunteer</a>.</p>
-<label>Team access key<input type="password" id="password" autocomplete="current-password" required maxlength="256"></label>
-<button class="primary">Sign in</button></form>
+<form id="login" class="block login" hidden>
+<p class="eyebrow">Zomi Open Speech</p><h1 id="loginTitle">Team sign in</h1>
+<p class="explanation" id="loginHint"></p>
+<label id="usernameField">Username<input id="staffUsername" required autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32"></label>
+<label id="inviteField" hidden>One-time code<input type="password" id="inviteCode" disabled autocomplete="one-time-code" maxlength="64"></label>
+<label><span id="passwordLabel">Password</span><input type="password" id="password" autocomplete="current-password" required maxlength="256"></label>
+<label id="confirmField" hidden>Confirm password<input type="password" id="confirmPassword" disabled autocomplete="new-password" maxlength="256"></label>
+<button class="primary" id="signIn">Sign in</button>
+<button type="button" id="joinTeam" class="link" hidden>Activate account</button>
+</form>
 <div id="panel" hidden>
-<div class="intro"><div><h1>Speech collection</h1><p id="stats"></p></div><button id="sync" class="line small">Refresh</button></div>
+<div class="intro"><div><h1>Speech collection</h1><p id="stats"></p><button class="link" id="staffPassword" hidden>Change password</button></div><button id="sync" class="line small">Refresh</button></div>
 <div class="counters" id="totals"></div>
-<div class="buttons tabs"><button class="primary small" data-section="queue">Review</button><button class="line small" data-section="library">Word plan</button><button class="line small manager" data-section="volunteers">Volunteers</button><button class="line small manager" data-section="release">Export dataset</button></div>
+<div class="buttons tabs">
+<button class="primary small" data-section="queue" data-need="review">Review</button>
+<button class="line small" data-section="library">Word plan</button>
+<button class="line small" data-section="volunteers" data-need="roster">Volunteers</button>
+<button class="line small" data-section="release" data-need="export">Export dataset</button>
+<button class="line small" data-section="staff" data-need="manage">Team access</button>
+<button class="line small" data-section="activity" data-need="manage">Activity log</button>
+</div>
+<aside id="ownerSetup" class="block" hidden>
+<h3>Set up personal team accounts</h3>
+<p>To add admins and track activity by name, the VM operator must create the owner once. Run <code>sudo docker compose exec app python -m staff owner</code> in the project directory on the VM. This retires both shared keys. Reload this page and sign in with the owner username and password.</p>
+</aside>
+<section id="staff" hidden>
+<div class="spread teamHeading"><div><h2>Team access</h2>
+<p class="explanation">Give each person a separate account. Role changes and suspensions end their sessions.</p></div>
+<button class="primary small" id="addStaff">+ Add member</button></div>
+<div id="staffList"></div>
+</section>
+<section id="activity" hidden>
+<div class="spread teamHeading"><div><h2>Activity log</h2>
+<p class="explanation">Newest first, in your local time. Shared keys cannot identify a person.</p></div>
+<div class="buttons"><button class="link" id="eventsFirst" hidden>Latest</button><button class="line small" id="eventsNext" hidden>Older events →</button></div></div>
+<div class="filters teamFilters">
+<label>Member<select id="byMember"><option value="">All members</option></select></label>
+<label>Activity<select id="byCategory"><option value="">All activity</option><option value="team">Team changes</option><option value="words">Word plan</option><option value="review">Reviews</option><option value="data">Data access</option><option value="access">Sign-in &amp; account</option></select></label>
+</div><div id="events"></div>
+</section>
 <section id="queue">
 <div class="spread"><select id="state" aria-label="Queue"><option value="waiting">Awaiting review</option><option value="accepted">Approved</option></select>
 <div class="buttons"><button id="first" class="link">First page</button><button id="next" class="link">Next 50 →</button></div></div>
 <div class="columns"><div id="list"></div>
 <div id="editor" class="block"><p class="eyebrow" id="alias"></p>
 <h2 id="read" lang="ctd"></h2><p class="muted" id="details"></p>
-<audio id="hear" controls preload="metadata"></audio>
+<audio id="hear" controls preload="none"></audio>
 <label class="checkline"><input type="checkbox" id="verified">I listened to the entire clip and checked the Tedim spelling, natural phrasing and exact match. Only one adult voice, with no music or private details.</label>
 <div class="buttons"><button id="accept" class="primary" disabled>Approve STT</button><button id="both" class="line" disabled>STT + TTS</button></div>
 <p id="eligibility" class="muted"></p>
 <hr><div class="buttons"><select id="reason" aria-label="Reason to request a retake"><option value="misread">Words do not match</option><option value="noise">Noise / other voices</option><option value="cut">Truncated</option><option value="other">Other</option></select>
 <button id="reject" class="line caution">Request retake</button></div>
-<p class="muted">A retake request deletes the audio immediately. If the sentence itself is wrong, an admin can correct it in Word plan using Edit.</p></div></div>
+<p class="muted">A retake request deletes the audio immediately. If the sentence itself is wrong, a word editor or admin can correct it in Word plan using Edit.</p></div></div>
 </section>
 <section id="library" hidden>
 <div class="spread planHead"><h2>Word plan</h2>
@@ -81,5 +114,9 @@
 <p id="editError" class="note" role="alert" hidden></p>
 <div class="buttons"><button type="button" id="cancelEdit" class="line">Cancel</button><button type="submit" id="saveEdit" class="primary">Save changes</button></div>
 </form>
+</dialog>
+<dialog id="staffDialog" aria-labelledby="staffDialogTitle">
+<div class="spread"><h2 id="staffDialogTitle"></h2><button id="staffClose" class="iconbtn" aria-label="Close"><i data-icon="close"></i></button></div>
+<div id="staffBody"></div><p id="staffError" role="alert" class="note" hidden></p>
 </dialog>
 </body></html>
