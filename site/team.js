@@ -5,7 +5,7 @@ const messages={login:"Sign in with a valid team key.",admin:"An administrator k
  promptChanged:"This prompt or its recordings changed. Close this window, refresh the list and review the latest version.",
  confirmRevision:"Confirm how to handle the existing recordings.",unchanged:"Change the word or sentence before saving.",
  changed:"This clip has changed. Refresh the queue.",busy:"An export is already being built.",storage:"Not enough space for this export.",
- rights:"Confirm the rights to these prompts before importing.",limit:"The pilot supports 2,000 active prompts. Pause unused prompts first."};
+ rights:"Confirm that you can share the text for training and public release under CC BY 4.0.",limit:"The pilot supports 2,000 active prompts. Pause unused prompts first."};
 function loginForm(){
  closeModal();
  $("hear").pause();$("hear").removeAttribute("src");$("hear").load();$("password").value="";
@@ -69,6 +69,10 @@ function display(){
  const {items,queue,voices,role,used,quota}=model;
  $("login").hidden=$("back").hidden=true;$("panel").hidden=$("logout").hidden=false;
  $$(".manager").forEach(n=>n.hidden=role!=="admin");
+ if(role==="admin"){
+   $("newTopic").replaceChildren(...model.topics.map(t=>new Option(t[0].toUpperCase()+t.slice(1),t,t==="other",t==="other")));
+   $("csvTopics").textContent="Available topics include "+model.topics.join(", ")+"."
+ }
  $("stats").textContent=role.toUpperCase()+" · "+(used/1048576).toFixed(1)+" / "+Math.round(quota/1048576)+" MB audio";
  $("totals").replaceChildren(counter(items.reduce((n,x)=>n+x.waiting,0),"Waiting"),counter(items.reduce((n,x)=>n+(x.active?x.approved:0),0),"Eligible recordings"),counter(items.filter(x=>Object.keys(x.flags).length).length,"Flagged prompts"));
  $("first").hidden=!cursor;$("next").hidden=!model.more;
@@ -96,32 +100,45 @@ function editPreview(){
  if(!p)return;
  const text=tidy($("editText").value),word=tidy($("editWord").value).toLowerCase();
  const words=text?text.split(" ").length:0;
- const revised=text!==p.text,hasAudio=p.approved+p.waiting>0;
- const warn=revised&&hasAudio;
+ const adding=p.id==null,revised=!adding&&text!==p.text;
+ const warn=revised&&p.approved+p.waiting>0;
  $("editCount").textContent=words+"/18 words · "+$("editText").value.length+"/125";
  $("editCount").classList.toggle("caution",words>18);
  $("editText").setCustomValidity(words>18?"Use 18 words or fewer.":"");
  $("editConfirm").hidden=!warn;
  $("confirmRevision").required=warn;
  if(!warn)$("confirmRevision").checked=false;
- $("editImpact").hidden=!revised&&word===p.word;
+ $("editError").hidden=true;
+ $("editImpact").hidden=adding||(!revised&&word===p.word);
+ $("saveEdit").disabled=adding?(!word||!text):(!revised&&word===p.word);
+ if(adding)return;
  $("editImpact").classList.toggle("warning",warn);
  $("editImpact").textContent=!revised?
    "Only the focus word changes. The sentence, recordings and review decisions stay the same.":
    (warn?"The original recordings stay on the paused sentence, outside future exports. ":"")+
-   (p.active?"The new sentence will be available for recording as a draft.":"The corrected draft will stay paused until you activate it.");
- $("saveEdit").disabled=!revised&&word===p.word;
- $("editError").hidden=true
+   (p.active?"The new sentence will be available for recording as a draft.":"The corrected draft will stay paused until you activate it.")
 }
-function editPrompt(p){
+function openPrompt(p={}){
  if(busy||model.role!=="admin")return;
  editing=p;
  $("editPrompt").reset();
- $("editSummary").textContent=[p.topic,p.active?"Active":"Paused",p.approved+"/"+p.goal+" approved",p.waiting+" waiting"].join(" · ");
- $("editWord").value=p.word;$("editText").value=p.text;
+ const adding=p.id==null;
+ $("dialogTitle").textContent=adding?"Add a word":"Edit word and sentence";
+ $("saveEdit").textContent=adding?"Add word":"Save changes";
+ $("newSettings").hidden=$("newSettings").disabled=!adding;
+ $("editRights").hidden=adding;
+ if(adding){
+   $("editSummary").textContent="Volunteers can record this draft as soon as you add it.";
+   $("newTopic").value=p.topic??"other";
+   $("newGoal").value=p.goal??5
+ }else{
+   $("editSummary").textContent=[p.topic,p.active?"Active":"Paused",p.approved+"/"+p.goal+" approved",p.waiting+" waiting"].join(" · ");
+   $("editWord").value=p.word;$("editText").value=p.text
+ }
  editPreview();$("modal").showModal();$("editWord").focus()
 }
-$("editWord").oninput=$("editText").oninput=editPreview;
+$("newWord").onclick=()=>openPrompt();
+$("editPrompt").oninput=editPreview;
 $("cancelEdit").onclick=closeModal;
 $("modal").oncancel=e=>{if(busy)e.preventDefault()};
 $("modal").onclose=()=>{editing=null;$("editPrompt").reset()};
@@ -129,14 +146,17 @@ $("editPrompt").onsubmit=event=>{
  event.preventDefault();
  if(!editing||busy)return;
  const {id,word,text,active,goal,approved,waiting}=editing;
- const body={before:{word,text,active,goal,approved,waiting},
-   word:$("editWord").value,text:$("editText").value,confirmRevision:$("confirmRevision").checked};
+ const adding=id==null;
+ const input={word:$("editWord").value,text:$("editText").value};
+ const body=adding?
+   {...input,topic:$("newTopic").value,goal:$("newGoal").valueAsNumber,permission:$("newRights").checked}:
+   {...input,before:{word,text,active,goal,approved,waiting},confirmRevision:$("confirmRevision").checked};
  work(async()=>{
-   const controls=Array.from($("editPrompt").elements).concat($("close"));
+   const controls=Array.from($("editPrompt").elements).concat($("close")).filter(n=>!n.matches(":disabled"));
    controls.forEach(n=>n.disabled=true);
    let saved;
    try{
-     saved=await api("team/prompt/"+id+"/edit",body)
+     saved=await api(adding?"team/prompt":"team/prompt/"+id+"/edit",body)
    }catch(e){
      if(e.status===401)throw e;
      $("editError").textContent=messages[e.message]||e.message;
@@ -144,15 +164,16 @@ $("editPrompt").onsubmit=event=>{
    }finally{controls.forEach(n=>n.disabled=false)}
    closeModal();
    await reload();
-   const message=saved.revised?"Sentence saved as a new draft.":"Focus word updated.";
+   const message=adding?"Word added as a new draft.":saved.revised?"Sentence saved as a new draft.":"Focus word updated.";
    const row=$("plan").querySelector('[data-prompt="'+saved.id+'"]');
    if(row){
      row.classList.add("updated");
      row.firstChild.append(el("p",message,"saved"));
+     if(adding)row.firstChild.append(button("Add another word","link",()=>openPrompt({topic:body.topic,goal:body.goal})));
      row.querySelector("button")?.focus({preventScroll:true});
      row.scrollIntoView({block:"nearest"})
    }else{
-     $("planNotice").textContent=message+" The updated row is outside your current filters.";
+     $("planNotice").textContent=message+" This word is outside your current filters.";
      $("planNotice").hidden=false;$("planNotice").scrollIntoView({block:"nearest"})
    }
  })
@@ -173,7 +194,7 @@ function drawPlan(){
    const adjust=obj=>work(async()=>{await api("team/prompt/"+p.id,obj);await reload()});
    if(model.role==="admin"){
      if(!p.earlier){
-       const edit=button("Edit","line small edit",()=>editPrompt(p));
+       const edit=button("Edit","line small edit",()=>openPrompt(p));
        edit.prepend(icon("edit"));edit.setAttribute("aria-label","Edit "+p.word);acts.append(edit)
      }
      const goal=el("input");goal.type="number";goal.min=1;goal.max=500;goal.value=p.goal;goal.setAttribute("aria-label","Goal for "+p.word);

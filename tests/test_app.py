@@ -304,6 +304,60 @@ class App(unittest.TestCase):
         with server.db() as c:
             self.assertFalse(c.execute("PRAGMA foreign_key_check").fetchall())
 
+    def test_add_one_word_to_plan_and_recorder(self):
+        data=dict(topic="other",word="  TE\u0301ST ",text="  Tést,   example. ",goal=3,permission=True)
+        result=self.team.post("/api/team/prompt",json=data)
+        self.assertEqual(result.status_code,201,result.text)
+        pid=result.json()["id"]
+        item=self.prompt(pid)
+        self.assertEqual([item[k] for k in ("topic","word","text","goal","active","verified","approved","waiting")],
+                         ["other","tést","Tést, example.",3,1,0,0,0])
+        self.assertIn("other",self.team.get("/api/team/overview").json()["topics"])
+        items=self.a.get("/api/state").json()["items"]
+        self.assertEqual(len(items),81)
+        self.assertEqual(items[-1]["id"],pid)
+        with io.StringIO(self.team.get("/api/team/plan.csv").text) as plan:
+            self.assertEqual(list(csv.DictReader(plan))[-1]["text"],item["text"])
+        uid=self.add(pid=pid)
+        self.assertEqual(self.prompt(pid)["waiting"],1)
+        self.assertFalse(self.prompt(pid)["verified"])
+        self.assertEqual(self.decision(uid).status_code,200)
+        self.assertEqual(self.prompt(pid)["approved"],1)
+        self.assertEqual(self.edit(self.prompt(pid),word="example").status_code,200)
+        self.assertEqual(self.prompt(pid)["approved"],1)
+
+    def test_add_word_requires_admin_rights_and_valid_fields(self):
+        route="/api/team/prompt"
+        data=dict(topic="learning",word="test",text="Test phrase.",goal=5,permission=True)
+        self.assertEqual(self.a.post(route,json=data).status_code,401)
+        self.a.post("/api/team/login",json={"key":REVIEW})
+        self.assertEqual(self.a.post(route,json=data).status_code,403)
+        for field in data:
+            self.assertEqual(self.team.post(route,json={k:v for k,v in data.items() if k!=field}).status_code,400)
+        for change in [dict(permission=False),dict(permission=1),dict(topic="unknown"),dict(word="tes"),
+                       dict(word=["test"]),dict(text=""),dict(text="Test "+"hi "*18),dict(text="Test\n=1"),
+                       dict(goal=True),dict(goal=0),dict(goal=501),dict(goal=2.5),dict(goal="5")]:
+            self.assertEqual(self.team.post(route,json={**data,**change}).status_code,400,change)
+        self.assertEqual(len(self.team.get("/api/team/overview").json()["items"]),80)
+
+    def test_add_word_and_csv_share_conflicts_and_capacity(self):
+        route="/api/team/prompt"
+        data=dict(topic="learning",word="test",text="Test phrase.",goal=1,permission=True)
+        self.assertEqual(self.team.post(route,json=data).status_code,201)
+        for change in [{},dict(word="TEST",text="Test again!"),dict(word="phrase",text="TEST PHRASE."),
+                       dict(word="dam",text="Dam example.")]:
+            self.assertEqual(self.team.post(route,json={**data,**change}).status_code,409)
+        batch=dict(csv="topic,word,text,goal\nother,new,New word.,5\nother,test,Test word.,5\n",permission=True)
+        self.assertEqual(self.team.post("/api/team/import",json=batch).status_code,409)
+        self.assertEqual(len(self.a.get("/api/state").json()["items"]),81)
+        with server.db(True) as c:
+            c.executemany("INSERT INTO prompts(topic,word,text,goal) VALUES('other',?,?,5)",
+                          [(f"entry{i}",f"Entry {i}.") for i in range(1918)])
+        last=dict(data,word="new",text="New word.",goal=500)
+        self.assertEqual(self.team.post(route,json=last).status_code,201)
+        self.assertEqual(self.team.post(route,json=dict(data,word="next",text="Next word.")).json()["detail"],"limit")
+        self.assertEqual(self.team.post("/api/team/import",json=batch).json()["detail"],"limit")
+
     def test_batch_import(self):
         header="topic,word,text,goal\n"
         csvdata=header+"other,test,Test phrase.,2\n"

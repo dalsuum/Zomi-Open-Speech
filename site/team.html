@@ -30,11 +30,13 @@
 <p class="muted">A retake request deletes the audio immediately. If the sentence itself is wrong, an admin can correct it in Word plan using Edit.</p></div></div>
 </section>
 <section id="library" hidden>
-<div class="spread"><h2>Word plan</h2><a class="link" href="/api/team/plan.csv" download>Download coverage CSV ↓</a></div>
+<div class="spread planHead"><h2>Word plan</h2>
+<button type="button" class="primary small manager" id="newWord" aria-haspopup="dialog"><span aria-hidden="true">+</span> Add word</button>
+<a class="link" href="/api/team/plan.csv" download>Download coverage CSV ↓</a></div>
 <p class="explanation">Check the wording with a Tedim speaker. The first approved reading verifies the sentence. <span class="manager">Choose <b>Edit</b> to correct a word or sentence. Earlier sentences stay under <b>Paused</b> with their original recordings.</span></p>
-<details class="block manager"><summary>Add original prompts</summary>
-<p>Columns in order: topic,word,text,goal. One unique focus word in each complete sentence. Goals count different profiles. Use 1–500 per word.</p>
-<p>Topics: greetings, home, food, time, travel, nature, learning, numbers, other.</p>
+<details class="block manager"><summary>Add original prompts (bulk CSV)</summary>
+<p>Use the header <code>topic,word,text,goal</code>. Each sentence needs one unique focus word. Set a goal of 1–500 different speakers per word.</p>
+<p id="csvTopics"></p>
 <input type="file" id="csvFile" accept=".csv,text/csv"><textarea id="csv" spellcheck="false" aria-label="Import CSV" placeholder="topic,word,text,goal"></textarea>
 <label class="checkline"><input type="checkbox" id="rights">I have checked these sentences and can share them for training and public release under CC BY 4.0.</label>
 <button class="primary" id="add">Import batch</button></details>
@@ -66,6 +68,13 @@
 <div class="spread"><label for="editText">Sentence</label><small id="editCount"></small></div>
 <textarea id="editText" lang="ctd" rows="3" required maxlength="125" aria-describedby="editHint editCount" spellcheck="false"></textarea>
 <small id="editHint">Include the focus word as a whole word. Write the sentence as you would say it in Tedim.</small>
+<fieldset id="newSettings" hidden disabled>
+<div class="promptOptions">
+<label>Topic<select id="newTopic" required></select></label>
+<label>Speaker goal<input id="newGoal" type="number" inputmode="numeric" min="1" max="500" step="1" value="5" required></label>
+</div>
+<label class="checkline"><input id="newRights" type="checkbox" required><span>I have checked this sentence and can share it for training and public release under CC BY 4.0.</span></label>
+</fieldset>
 <div id="editImpact" aria-live="polite"></div>
 <label id="editConfirm" class="checkline" hidden><input id="confirmRevision" type="checkbox"><span>Keep the original recordings with the old sentence and start this version at zero.</span></label>
 <p id="editRights">Save only wording you can share under CC BY 4.0.</p>

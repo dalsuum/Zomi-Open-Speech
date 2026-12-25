@@ -18,7 +18,17 @@ The first 80 examples are draft material. A native Tedim speaker should review t
 
 For an existing issue, use **Report** in the recorder, or open a GitHub issue with the word, sentence and a proposed correction. Do not post an audio clip or speaker information in an issue.
 
-A new prompt table uses UTF-8 and this exact header. The first row below illustrates the format. It is already in the starter list.
+## Add a word
+
+1. Sign in at `/team` as an admin and choose **Word plan → Add word**.
+2. Enter a **Focus word** and a short, natural Tedim **Sentence** that includes it as a whole word. Volunteers read the entire sentence.
+3. Choose a **Topic** and a **Speaker goal** (1–500, default 5). Confirm you can share the sentence for training and public release under CC BY 4.0, then select **Add word**.
+
+The new draft is available for recording right away. The first approved clip verifies the sentence. **Add another word** keeps the topic and goal and clears the text and permission checkbox. To correct an existing active word, use **Edit**.
+
+## Add multiple words
+
+Choose **Word plan → Add original prompts (bulk CSV)** to paste or upload a UTF-8 table. Use this exact header. The first row below illustrates the format. It is already in the starter list.
 
 ```csv
 topic,word,text,goal
@@ -29,7 +39,7 @@ greetings,dam,Na dam hiam?,5
 - One active target word per row. It must appear as a complete word in the sentence. Use a short natural sentence, at most 18 words and 125 characters. Spell out numbers. Avoid personal details, songs, copied books and unlicensed translations.
 - Each target has its own goal from 1 to 500 profiles. Choose useful everyday words, questions, various syllable endings, vowel patterns, natural contrasts and speaker-selected spelling. Record spelling conventions and where the prompts originated. Avoid claiming phonetic coverage from a word count alone.
 - Only submit original text you can distribute under CC BY 4.0. Quote CSV fields that contain commas. A batch has at most 400 rows and the pilot supports 2,000 active words.
-- Editing `prompts.csv` changes the first seed for **new databases**. To add new rows to an existing installation use **Word plan → Add original prompts**. A batch is accepted as a whole or rejected. The coverage CSV includes extra reporting columns and is not an import file.
+- Editing `prompts.csv` changes the first seed for **new databases**. On an existing installation, use the single or bulk controls in **Word plan**. A batch is accepted as a whole or rejected. The coverage CSV includes extra reporting columns and is not an import file.
 
 ## Correct a word or sentence
 

@@ -29,6 +29,17 @@ def wording(word, text):
     return word, text
 
 
+def prompt_row(topic, word, text, goal):
+    """Validate a new recording prompt from either the single form or a CSV row."""
+    topic = clean(topic)
+    if topic not in TOPICS:
+        raise ValueError("Choose a topic from the list.")
+    if type(goal) is not int or not 1 <= goal <= 500:
+        raise ValueError("Enter a whole number from 1 to 500 for the speaker goal.")
+    word, text = wording(word, text)
+    return topic, word, text, goal
+
+
 def parse_csv(content: str):
     reader = csv.DictReader(io.StringIO(content.lstrip("\ufeff")), strict=True)
     if reader.fieldnames != FIELDS:
@@ -36,11 +47,9 @@ def parse_csv(content: str):
     result, words, scripts = [], set(), set()
     for line, row in enumerate(reader, start=2):
         try:
-            topic, word, text, count = [clean(row[k]) for k in FIELDS]
-            word, text = wording(word, text)
-            goal = int(count)
-            if None in row or topic not in TOPICS or not 1 <= goal <= 500:
+            if None in row:
                 raise ValueError()
+            topic, word, text, goal = prompt_row(row["topic"], row["word"], row["text"], int(clean(row["goal"])))
             if word in words or text.lower() in scripts:
                 raise ValueError()
             words.add(word)

@@ -18,6 +18,14 @@
 #voice{display:block;width:100%}
 #editor hr{border:0;border-top:1px solid var(--stroke);margin-top:22px}
 summary{cursor:pointer;font-weight:660}
+.planHead{justify-content:start;gap:6px 16px;flex-wrap:wrap}
+.planHead .link{margin-left:auto}
+#newWord span{font:22px/1 Arial,sans-serif}
+#newSettings{min-width:0;margin:15px 0 0;padding:0;border:0}
+.promptOptions{display:grid;grid-template-columns:minmax(0,1fr) 121px;gap:12px}
+.promptOptions label{font-size:14px;font-weight:650}
+.promptOptions select,#newGoal{display:block;width:100%;margin-top:5px;font-size:16px;font-weight:400}
+#newSettings .checkline{font-size:13px}
 #plan .listrow .buttons{flex:0 1 auto;gap:7px;justify-content:start}
 #plan input{width:79px}
 #plan .edit{background:var(--light);color:var(--accent);border-color:#bbd8cc;margin-right:5px;gap:6px}
@@ -38,6 +46,9 @@ summary{cursor:pointer;font-weight:660}
 #editError{color:#8a411b}
 #exportStatus{margin-top:16px}
 @media(max-width:540px){
+ #newWord{margin-left:auto;min-height:42px}
+ .planHead .link{margin-left:0}
+ .promptOptions{grid-template-columns:minmax(0,1fr) 105px}
  #search{width:100%}
  #plan .listrow{padding:14px}
  #plan .listrow .buttons{gap:6px}
@@ -47,4 +58,5 @@ summary{cursor:pointer;font-weight:660}
  #editPrompt .buttons{gap:8px}
  #editPrompt .buttons button{padding-inline:13px}
 }
+@media(max-width:355px){.promptOptions{grid-template-columns:1fr}}
 @media(max-width:720px){.columns{grid-template-columns:1fr}#list{max-height:165px}.listrow{display:block}.listrow .buttons{margin-top:10px}.tabs{gap:6px}.tabs .small{padding:6px 9px;min-height:40px;font-size:13px}.teamtop .brand{font-size:16px}#queue select{max-width:60%}}

@@ -24,7 +24,7 @@ from starlette.concurrency import run_in_threadpool
 
 import accounts
 from audio_io import AudioIssue, MAX_BYTES, prepare, wav
-from prompts import parse_csv, wording
+from prompts import TOPICS, parse_csv, prompt_row, wording
 
 ROOT = Path(__file__).resolve().parent
 SITE = ROOT/"site"
@@ -513,7 +513,8 @@ def overview(req:Request, after:int=0, show:str="waiting"):
              WHERE c.status='both' AND c.tts=1 AND c.clean=1 AND p.active=1 AND p.verified=1
              GROUP BY s.id ORDER BY clips DESC""")]
         used=c.execute("SELECT COALESCE(SUM(size),0) FROM clips").fetchone()[0]
-    return dict(role=tier, queue=queue[:50], more=len(queue)>50, voices=voices, items=items, used=used, quota=QUOTA)
+    return dict(role=tier, queue=queue[:50], more=len(queue)>50, voices=voices, items=items,
+                topics=TOPICS, used=used, quota=QUOTA)
 
 
 @app.get("/api/team/hear/{uid}")
@@ -624,6 +625,31 @@ async def change_prompt(pid:int,req:Request):
     return {"ok":True}
 
 
+def insert_prompts(rows):
+    # Hold the write lock from the capacity check through the final insert.
+    with db(True) as c:
+        if c.execute("SELECT COUNT(*) FROM prompts WHERE active=1").fetchone()[0]+len(rows)>2000:
+            fail("limit")
+        try:
+            sql="INSERT INTO prompts(topic,word,text,goal) VALUES(?,?,?,?)"
+            return [c.execute(sql,row).lastrowid for row in rows]
+        except sqlite3.IntegrityError:
+            fail("conflict",409)
+
+
+@app.post("/api/team/prompt", status_code=201)
+async def add_prompt(req:Request):
+    role(req,True)
+    obj=await fields(req)
+    if obj.get("permission") is not True:
+        fail("rights")
+    try:
+        row=prompt_row(obj.get("topic"),obj.get("word"),obj.get("text"),obj.get("goal"))
+    except ValueError as exc:
+        fail(str(exc))
+    return {"id":insert_prompts([row])[0]}
+
+
 @app.post("/api/team/import")
 async def import_batch(req: Request):
     role(req,True)
@@ -634,13 +660,7 @@ async def import_batch(req: Request):
         rows=parse_csv(obj["csv"])
     except (ValueError,csv.Error) as e:
         fail(str(e))
-    with db(True) as c:
-        if c.execute("SELECT COUNT(*) FROM prompts WHERE active=1").fetchone()[0]+len(rows)>2000:
-            fail("limit")
-        try:
-            c.executemany("INSERT INTO prompts(topic,word,text,goal) VALUES(?,?,?,?)",rows)
-        except sqlite3.IntegrityError:
-            fail("conflict",409)
+    insert_prompts(rows)
     return {"count":len(rows)}
 
 
