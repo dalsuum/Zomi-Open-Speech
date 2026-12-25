@@ -24,7 +24,7 @@ from starlette.concurrency import run_in_threadpool
 
 import accounts
 from audio_io import AudioIssue, MAX_BYTES, prepare, wav
-from prompts import parse_csv
+from prompts import parse_csv, wording
 
 ROOT = Path(__file__).resolve().parent
 SITE = ROOT/"site"
@@ -48,6 +48,10 @@ CREATE TABLE IF NOT EXISTS prompts(
  goal INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1, verified INTEGER NOT NULL DEFAULT 0);
 CREATE UNIQUE INDEX IF NOT EXISTS word_once ON prompts(word) WHERE active=1;
 CREATE UNIQUE INDEX IF NOT EXISTS script_once ON prompts(text COLLATE NOCASE) WHERE active=1;
+CREATE TABLE IF NOT EXISTS prompt_revisions(
+ prompt INTEGER PRIMARY KEY REFERENCES prompts(id), previous INTEGER NOT NULL REFERENCES prompts(id),
+ first_id INTEGER NOT NULL REFERENCES prompts(id), created INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS revision_previous ON prompt_revisions(previous);
 CREATE TABLE IF NOT EXISTS speakers(
  id INTEGER PRIMARY KEY, alias TEXT NOT NULL UNIQUE, credential TEXT NOT NULL UNIQUE,
  fold TEXT NOT NULL, joined INTEGER NOT NULL);
@@ -234,10 +238,12 @@ def role(req, admin=False):
 def catalogue(c, staff=False):
     # There is a single row per speaker and prompt. Pending takes reserve space but never count as approvals.
     rows=c.execute("""SELECT p.id,p.word,p.text,p.topic,p.goal,p.active,p.verified,
+        (p.active=0 AND EXISTS(SELECT 1 FROM prompt_revisions WHERE previous=p.id)) AS earlier,
         SUM(CASE WHEN c.status IN ('stt','both') THEN 1 ELSE 0 END) AS approved,
         SUM(CASE WHEN c.status='waiting' THEN 1 ELSE 0 END) AS waiting
-        FROM prompts p LEFT JOIN clips c ON c.prompt=p.id WHERE p.active=1 OR ?
-        GROUP BY p.id ORDER BY p.id""",(int(staff),))
+        FROM prompts p LEFT JOIN clips c ON c.prompt=p.id
+        LEFT JOIN prompt_revisions v ON v.prompt=p.id WHERE p.active=1 OR ?
+        GROUP BY p.id ORDER BY COALESCE(v.first_id,p.id),p.id DESC""",(int(staff),))
     return [dict(r) for r in rows]
 
 
@@ -550,6 +556,50 @@ async def review(uid:str,req: Request):
     return {"ok":True}
 
 
+@app.post("/api/team/prompt/{pid}/edit")
+async def edit_prompt(pid:int, req:Request):
+    role(req, True)
+    obj=await fields(req)
+    before=obj.get("before")
+    if not isinstance(before,dict) or not all(isinstance(obj.get(k),str) for k in ("word","text")):
+        fail("input")
+    try:
+        word,text=wording(obj["word"],obj["text"])
+    except ValueError as exc:
+        fail(str(exc))
+    with db(True) as c:
+        p=c.execute("""SELECT p.*, COALESCE(v.first_id,p.id) AS first_id,
+                    COUNT(CASE WHEN c.status IN ('stt','both') THEN 1 END) AS approved,
+                    COUNT(CASE WHEN c.status='waiting' THEN 1 END) AS waiting
+                    FROM prompts p LEFT JOIN prompt_revisions v ON v.prompt=p.id
+                    LEFT JOIN clips c ON c.prompt=p.id WHERE p.id=? GROUP BY p.id""",(pid,)).fetchone()
+        if not p:
+            fail("missing",404)
+        if any(before.get(k)!=p[k] for k in ("word","text","active","goal","approved","waiting")):
+            fail("promptChanged",409)
+        if not p["active"] and c.execute("SELECT 1 FROM prompt_revisions WHERE previous=?", (pid,)).fetchone():
+            fail("promptChanged",409)
+        if p["word"]==word and p["text"]==text:
+            fail("unchanged")
+        if p["active"] and c.execute("""SELECT 1 FROM prompts WHERE active=1 AND id!=?
+                AND (word=? OR text=? COLLATE NOCASE)""",(pid,word,text)).fetchone():
+            fail("conflict",409)
+        if p["text"]==text:
+            # The exact transcript is unchanged. The focus word is a coverage label.
+            c.execute("UPDATE prompts SET word=? WHERE id=?",(word,pid))
+            return {"id":pid,"revised":False}
+        if (p["approved"] or p["waiting"]) and obj.get("confirmRevision") is not True:
+            fail("confirmRevision",409)
+        # Even an empty prompt may already be on a volunteer's screen. Never reuse its
+        # id for different wording. Transactions also protect against simultaneous uploads.
+        c.execute("UPDATE prompts SET active=0 WHERE id=?",(pid,))
+        new_id=c.execute("""INSERT INTO prompts(topic,word,text,goal,active)
+                 VALUES(?,?,?,?,?)""",(p["topic"],word,text,p["goal"],p["active"])).lastrowid
+        c.execute("INSERT INTO prompt_revisions(prompt,previous,first_id,created) VALUES(?,?,?,?)",
+                  (new_id,pid,p["first_id"],now()))
+    return {"id":new_id,"revised":True}
+
+
 @app.post("/api/team/prompt/{pid}")
 async def change_prompt(pid:int,req:Request):
     role(req,True)
@@ -565,6 +615,8 @@ async def change_prompt(pid:int,req:Request):
         active=obj.get("active",bool(p["active"]))
         if type(goal)!=int or not 1<=goal<=500 or type(active)!=bool:
             fail("input")
+        if active and not p["active"] and c.execute("SELECT COUNT(*) FROM prompts WHERE active=1").fetchone()[0]>=2000:
+            fail("limit",409)
         try:
             c.execute("UPDATE prompts SET goal=?,active=? WHERE id=?",(goal,int(active),pid))
         except sqlite3.IntegrityError:

@@ -1,10 +1,13 @@
 "use strict";
 let model,selected,heard=false,cursor=0,section="queue",busy=false;
 const messages={login:"Sign in with a valid team key.",admin:"An administrator key is required.",rate:"Too many attempts. Wait a few minutes.",
- conflict:"Active word or sentence already exists. No rows were imported.",disabled:"This prompt is paused.",empty:"No eligible clips yet.",
+ conflict:"Another active prompt already uses that word or sentence. Nothing was changed.",disabled:"This prompt is paused.",empty:"No eligible clips yet.",
+ promptChanged:"This prompt or its recordings changed. Close this window, refresh the list and review the latest version.",
+ confirmRevision:"Confirm how to handle the existing recordings.",unchanged:"Change the word or sentence before saving.",
  changed:"This clip has changed. Refresh the queue.",busy:"An export is already being built.",storage:"Not enough space for this export.",
  rights:"Confirm the rights to these prompts before importing.",limit:"The pilot supports 2,000 active prompts. Pause unused prompts first."};
 function loginForm(){
+ closeModal();
  $("hear").pause();$("hear").removeAttribute("src");$("hear").load();$("password").value="";
  $("panel").hidden=$("logout").hidden=true;$("login").hidden=$("back").hidden=false;
  for(const id of ["plan","list","voice","read","alias","details","stats","totals","roster"])$(id).replaceChildren();
@@ -86,17 +89,93 @@ async function reload(){
  if(cursor&&!model.queue.length){cursor=0;return reload()}
  display();if(section==="volunteers")await listVolunteers(rosterCursor)
 }
+let editing=null;
+const tidy=s=>s.normalize("NFC").trim().replace(/\s+/gu," ");
+function editPreview(){
+ const p=editing;
+ if(!p)return;
+ const text=tidy($("editText").value),word=tidy($("editWord").value).toLowerCase();
+ const words=text?text.split(" ").length:0;
+ const revised=text!==p.text,hasAudio=p.approved+p.waiting>0;
+ const warn=revised&&hasAudio;
+ $("editCount").textContent=words+"/18 words · "+$("editText").value.length+"/125";
+ $("editCount").classList.toggle("caution",words>18);
+ $("editText").setCustomValidity(words>18?"Use 18 words or fewer.":"");
+ $("editConfirm").hidden=!warn;
+ $("confirmRevision").required=warn;
+ if(!warn)$("confirmRevision").checked=false;
+ $("editImpact").hidden=!revised&&word===p.word;
+ $("editImpact").classList.toggle("warning",warn);
+ $("editImpact").textContent=!revised?
+   "Only the focus word changes. The sentence, recordings and review decisions stay the same.":
+   (warn?"The original recordings stay on the paused sentence, outside future exports. ":"")+
+   (p.active?"The new sentence will be available for recording as a draft.":"The corrected draft will stay paused until you activate it.");
+ $("saveEdit").disabled=!revised&&word===p.word;
+ $("editError").hidden=true
+}
+function editPrompt(p){
+ if(busy||model.role!=="admin")return;
+ editing=p;
+ $("editPrompt").reset();
+ $("editSummary").textContent=[p.topic,p.active?"Active":"Paused",p.approved+"/"+p.goal+" approved",p.waiting+" waiting"].join(" · ");
+ $("editWord").value=p.word;$("editText").value=p.text;
+ editPreview();$("modal").showModal();$("editWord").focus()
+}
+$("editWord").oninput=$("editText").oninput=editPreview;
+$("cancelEdit").onclick=closeModal;
+$("modal").oncancel=e=>{if(busy)e.preventDefault()};
+$("modal").onclose=()=>{editing=null;$("editPrompt").reset()};
+$("editPrompt").onsubmit=event=>{
+ event.preventDefault();
+ if(!editing||busy)return;
+ const {id,word,text,active,goal,approved,waiting}=editing;
+ const body={before:{word,text,active,goal,approved,waiting},
+   word:$("editWord").value,text:$("editText").value,confirmRevision:$("confirmRevision").checked};
+ work(async()=>{
+   const controls=Array.from($("editPrompt").elements).concat($("close"));
+   controls.forEach(n=>n.disabled=true);
+   let saved;
+   try{
+     saved=await api("team/prompt/"+id+"/edit",body)
+   }catch(e){
+     if(e.status===401)throw e;
+     $("editError").textContent=messages[e.message]||e.message;
+     $("editError").hidden=false;$("editError").scrollIntoView({block:"nearest"});return
+   }finally{controls.forEach(n=>n.disabled=false)}
+   closeModal();
+   await reload();
+   const message=saved.revised?"Sentence saved as a new draft.":"Focus word updated.";
+   const row=$("plan").querySelector('[data-prompt="'+saved.id+'"]');
+   if(row){
+     row.classList.add("updated");
+     row.firstChild.append(el("p",message,"saved"));
+     row.querySelector("button")?.focus({preventScroll:true});
+     row.scrollIntoView({block:"nearest"})
+   }else{
+     $("planNotice").textContent=message+" The updated row is outside your current filters.";
+     $("planNotice").hidden=false;$("planNotice").scrollIntoView({block:"nearest"})
+   }
+ })
+};
 function drawPlan(){
- const filter=$("which").value,query=$("search").value.toLowerCase().trim();
+ $("planNotice").hidden=true;
+ const filter=$("which").value,query=tidy($("search").value).toLowerCase();
  const rows=model.items.filter(p=>p.text.toLowerCase().includes(query)&&
-    (filter==="all"||(filter==="issues"&&Object.keys(p.flags).length)||(filter==="active"&&p.active)||(filter==="paused"&&!p.active)||(filter==="draft"&&!p.verified)));
+    (filter==="all"||(filter==="current"&&!p.earlier)||(filter==="issues"&&Object.keys(p.flags).length)||
+      (filter==="active"&&p.active)||(filter==="paused"&&!p.active)||(filter==="draft"&&!p.verified&&!p.earlier)));
+ if(!rows.length){$("plan").replaceChildren(el("p","No matching prompts.","empty"));return}
  $("plan").replaceChildren(...rows.map(p=>{
    const card=el("article",null,"listrow"),desc=el("div"),acts=el("div",null,"buttons");
-   desc.append(el("h3",p.word+" · "+p.text),el("p",[p.topic,p.active?"Active":"Paused",p.verified?"Verified":"Draft",p.approved+"/"+p.goal+" approved",p.waiting+" waiting"].join(" · ")));
+   card.dataset.prompt=p.id;
+   desc.append(el("h3",p.word+" · "+p.text),el("p",[p.topic,p.active?"Active":p.earlier?"Paused · Earlier version":"Paused",p.verified?"Verified":"Draft",p.approved+"/"+p.goal+" approved",p.waiting+" waiting"].join(" · ")));
    const flags=Object.entries(p.flags);
    if(flags.length)desc.append(el("p","Reported · "+flags.map(([k,n])=>k+" × "+n).join(", "),"caution"));
    const adjust=obj=>work(async()=>{await api("team/prompt/"+p.id,obj);await reload()});
    if(model.role==="admin"){
+     if(!p.earlier){
+       const edit=button("Edit","line small edit",()=>editPrompt(p));
+       edit.prepend(icon("edit"));edit.setAttribute("aria-label","Edit "+p.word);acts.append(edit)
+     }
      const goal=el("input");goal.type="number";goal.min=1;goal.max=500;goal.value=p.goal;goal.setAttribute("aria-label","Goal for "+p.word);
      acts.append(goal,button("Set goal","line small",()=>{if(goal.reportValidity()&&goal.value)adjust({goal:Number(goal.value)})}),
        button(p.active?"Pause":"Activate","line small",()=>adjust({active:!p.active})));

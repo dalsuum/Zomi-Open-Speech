@@ -27,18 +27,19 @@
 <p id="eligibility" class="muted"></p>
 <hr><div class="buttons"><select id="reason" aria-label="Reason to request a retake"><option value="misread">Words do not match</option><option value="noise">Noise / other voices</option><option value="cut">Truncated</option><option value="other">Other</option></select>
 <button id="reject" class="line caution">Request retake</button></div>
-<p class="muted">A retake request deletes the audio immediately. For an incorrect sentence, pause the word in Word plan before requesting a retake.</p></div></div>
+<p class="muted">A retake request deletes the audio immediately. If the sentence itself is wrong, an admin can correct it in Word plan using Edit.</p></div></div>
 </section>
 <section id="library" hidden>
 <div class="spread"><h2>Word plan</h2><a class="link" href="/api/team/plan.csv" download>Download coverage CSV ↓</a></div>
-<p class="explanation">Draft prompts need checking by a Tedim speaker. A first approval verifies the sentence. Pause an incorrect sentence to exclude its recordings from exports. To fix it, pause it and import a corrected row. Recording text is never silently changed.</p>
+<p class="explanation">Check the wording with a Tedim speaker. The first approved reading verifies the sentence. <span class="manager">Choose <b>Edit</b> to correct a word or sentence. Earlier sentences stay under <b>Paused</b> with their original recordings.</span></p>
 <details class="block manager"><summary>Add original prompts</summary>
 <p>Columns in order: topic,word,text,goal. One unique focus word in each complete sentence. Goals count different profiles. Use 1–500 per word.</p>
 <p>Topics: greetings, home, food, time, travel, nature, learning, numbers, other.</p>
 <input type="file" id="csvFile" accept=".csv,text/csv"><textarea id="csv" spellcheck="false" aria-label="Import CSV" placeholder="topic,word,text,goal"></textarea>
 <label class="checkline"><input type="checkbox" id="rights">I have checked these sentences and can share them for training and public release under CC BY 4.0.</label>
 <button class="primary" id="add">Import batch</button></details>
-<div class="filters"><input id="search" type="search" placeholder="Find a word" aria-label="Find a word"><select id="which" aria-label="Status"><option value="all">All prompts</option><option value="issues">Reported</option><option value="active">Active</option><option value="paused">Paused</option><option value="draft">Drafts</option></select></div>
+<div class="filters"><input id="search" type="search" placeholder="Find a word or sentence" aria-label="Find a word or sentence"><select id="which" aria-label="Status"><option value="current">Current prompts</option><option value="all">All prompts</option><option value="issues">Reported</option><option value="active">Active</option><option value="paused">Paused</option><option value="draft">Drafts</option></select></div>
+<div id="planNotice" role="status" hidden></div>
 <div id="plan"></div>
 </section>
 <section id="volunteers" hidden>
@@ -56,5 +57,20 @@
 </section>
 </div>
 </main>
-<dialog id="modal"><div class="spread"><h2 id="dialogTitle"></h2><button id="close" class="iconbtn" aria-label="Close"><i data-icon="close"></i></button></div><div id="dialogBody"></div></dialog>
+<dialog id="modal" aria-labelledby="dialogTitle">
+<div class="spread"><h2 id="dialogTitle">Edit word and sentence</h2><button id="close" class="iconbtn" aria-label="Close"><i data-icon="close"></i></button></div>
+<form id="editPrompt">
+<p id="editSummary"></p>
+<label for="editWord">Focus word</label>
+<input id="editWord" lang="ctd" required maxlength="35" autocomplete="off" autocapitalize="none" spellcheck="false" autofocus>
+<div class="spread"><label for="editText">Sentence</label><small id="editCount"></small></div>
+<textarea id="editText" lang="ctd" rows="3" required maxlength="125" aria-describedby="editHint editCount" spellcheck="false"></textarea>
+<small id="editHint">Include the focus word as a whole word. Write the sentence as you would say it in Tedim.</small>
+<div id="editImpact" aria-live="polite"></div>
+<label id="editConfirm" class="checkline" hidden><input id="confirmRevision" type="checkbox"><span>Keep the original recordings with the old sentence and start this version at zero.</span></label>
+<p id="editRights">Save only wording you can share under CC BY 4.0.</p>
+<p id="editError" class="note" role="alert" hidden></p>
+<div class="buttons"><button type="button" id="cancelEdit" class="line">Cancel</button><button type="submit" id="saveEdit" class="primary">Save changes</button></div>
+</form>
+</dialog>
 </body></html>

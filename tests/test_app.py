@@ -193,6 +193,117 @@ class App(unittest.TestCase):
         self.team.post("/api/team/prompt/1",json={"active":False})
         self.assertEqual(self.team.get("/api/team/export/stt").status_code,404)
 
+    def prompt(self,pid=1):
+        return next(p for p in self.team.get("/api/team/overview").json()["items"] if p["id"]==pid)
+
+    def edit(self,original,**kwargs):
+        data=dict(before=original,word=original["word"],text=original["text"])
+        return self.team.post(f"/api/team/prompt/{original['id']}/edit",json={**data,**kwargs})
+
+    def test_word_plan_edit_permissions_and_validation(self):
+        p=self.prompt()
+        route="/api/team/prompt/1/edit"
+        body=dict(before=p,word="hiam",text=p["text"])
+        self.assertEqual(self.a.post(route,json=body).status_code,401)
+        self.a.post("/api/team/login",json={"key":REVIEW})
+        self.assertEqual(self.a.post(route,json=body).status_code,403)
+        for case in [dict(word=""),dict(word="da"),dict(text="Na dam2 hiam?"),dict(text=""),
+                     dict(text="Dam "+"na "*18),dict(text="Dam "+"a"*122),dict(text=None),
+                     dict(text="<script>"),dict(word=["dam"]),dict()]:
+            self.assertEqual(self.edit(p,**case).status_code,400,case)
+        self.assertEqual(self.edit(p,word="LUNGDAM",text="Lungdam!").status_code,409)
+        self.assertEqual(self.edit(p,word="mahmah",text="lungdam mahmah ing.").status_code,409)
+        self.assertEqual(self.prompt(),p)
+        self.assertEqual(len(self.team.get("/api/team/overview").json()["items"]),80)
+
+    def test_correct_draft_preserves_order_and_protects_open_recorders(self):
+        self.a.post("/api/report/1",json={"reason":"spelling"})
+        p=self.prompt()
+        result=self.edit(p,word="  DA\u0301M ",text=" Na   Dám hiam? ")
+        self.assertEqual(result.status_code,200)
+        new_id=result.json()["id"]
+        self.assertNotEqual(new_id,1)
+        new=self.prompt(new_id)
+        self.assertEqual((new["word"],new["text"],new["verified"],new["flags"]),("dám","Na Dám hiam?",0,{}))
+        self.assertEqual(self.prompt()["flags"],{"spelling":1})
+        self.assertEqual(self.prompt()["earlier"],1)
+        with patch.object(server,"prepare",side_effect=fake_pass):
+            self.assertEqual(self.submit(self.a,pid=1).json()["detail"],"changed")
+        self.assertEqual(self.edit(p,text="Dam hiam?").json()["detail"],"promptChanged")
+        newer=self.edit(new,text="Dám hiam?").json()["id"]
+        items=self.a.get("/api/state").json()["items"]
+        self.assertEqual(len(items),80)
+        self.assertEqual([i["id"] for i in items[:2]],[newer,2])
+        self.assertIn("Dám hiam?",self.team.get("/api/team/plan.csv").text)
+        self.assertNotIn(p["text"],self.team.get("/api/team/plan.csv").text)
+        self.assertTrue(self.add(pid=newer))
+
+    def test_focus_label_only_keeps_approvals_and_transcript(self):
+        uid=self.add()
+        self.decision(uid,"both")
+        p=self.prompt()
+        r=self.edit(p,word="Hiam")
+        self.assertEqual(r.json(),{"id":1,"revised":False})
+        self.assertEqual(self.prompt(),{**p,"word":"hiam"})
+        self.assertEqual(self.edit(p,word="Na").status_code,409)
+        with zipfile.ZipFile(io.BytesIO(self.team.get("/api/team/export/stt").content)) as z:
+            row=next(csv.DictReader(io.StringIO(z.read("train/metadata.csv").decode())))
+            self.assertEqual([row["file_name"],row["text"],row["word"]],[uid+".wav",p["text"],"hiam"])
+
+    def test_revision_preserves_audio_and_excludes_old_clips_from_both_exports(self):
+        self.team.post("/api/team/prompt/1",json={"goal":7})
+        before=self.prompt()
+        uid=self.add()
+        second=self.client()
+        waiting=self.add(second,frames=47500)
+        modified=dict(text="Dam hiam?",confirmRevision=True)
+        self.assertEqual(self.edit(before,**modified).json()["detail"],"promptChanged")
+        before=self.prompt()
+        self.decision(uid,"both")
+        self.assertEqual(self.edit(before,**modified).json()["detail"],"promptChanged")
+        p=self.prompt()
+        self.assertEqual(self.edit(p,text="Dam hiam?").json()["detail"],"confirmRevision")
+        self.assertEqual(self.prompt(),p)
+        alias=self.a.get("/api/state").json()["speaker"]
+        urls=["/api/team/export/stt","/api/team/export/tts?voice="+alias]
+        for route in urls:
+            self.assertEqual(self.team.get(route).status_code,200)
+        nid=self.edit(p,**modified).json()["id"]
+        row=self.prompt(nid)
+        self.assertEqual([row[k] for k in ("text","topic","goal","active","verified","approved","waiting")],
+                         ["Dam hiam?",p["topic"],7,1,0,0,0])
+        for user,cid in [(self.a,uid),(second,waiting)]:
+            self.assertEqual(user.get("/api/mine/"+cid).status_code,200)
+            self.assertEqual(user.get("/api/state").json()["mine"][0]["text"],p["text"])
+        self.assertEqual(self.decision(waiting).status_code,409)
+        for route in urls:
+            self.assertEqual(self.team.get(route).status_code,404)
+        new_clip=self.add(pid=nid,frames=48000)
+        self.decision(new_clip,"both")
+        for route in urls:
+            z=self.team.get(route)
+            self.assertEqual(z.status_code,200)
+            self.assertIn(new_clip.encode(),z.content)
+            self.assertNotIn(uid.encode(),z.content)
+        self.assertEqual(self.a.delete("/api/mine/"+uid).status_code,200)
+        self.assertEqual(self.a.get("/api/mine/"+new_clip).status_code,200)
+
+    def test_paused_edit_stays_paused_and_upgrade_adds_history(self):
+        self.team.post("/api/team/prompt/1",json={"active":False})
+        with server.db(True) as c:
+            c.execute("DROP TABLE prompt_revisions")
+        server.boot()
+        self.team.post("/api/team/login",json={"key":KEY})
+        p=self.prompt()
+        nid=self.edit(p,text="Dam hiam?").json()["id"]
+        self.assertFalse(self.prompt(nid)["active"])
+        self.assertEqual(self.edit(p,text="Dam!").status_code,409)
+        self.assertEqual(self.team.post(f"/api/team/prompt/{nid}",json={"active":True}).status_code,200)
+        self.assertEqual(self.team.post("/api/team/prompt/1",json={"active":True}).status_code,409)
+        self.assertEqual(self.a.get("/api/state").json()["items"][0]["id"],nid)
+        with server.db() as c:
+            self.assertFalse(c.execute("PRAGMA foreign_key_check").fetchall())
+
     def test_batch_import(self):
         header="topic,word,text,goal\n"
         csvdata=header+"other,test,Test phrase.,2\n"

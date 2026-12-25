@@ -14,6 +14,21 @@ def clean(value):
     return unicodedata.normalize("NFC", " ".join(value.split()))
 
 
+def wording(word, text):
+    """Apply the same spelling and token boundaries to imports and individual corrections."""
+    word, text = clean(word).lower(), clean(text)
+    if not 1 <= len(word) <= 35 or not word[0].isalpha():
+        raise ValueError("Enter one focus word of 1–35 characters, starting with a letter.")
+    if not 2 <= len(text) <= 125 or not text[0].isalpha() or len(text.split()) > 18:
+        raise ValueError("Start with a letter and use 2–125 characters and at most 18 words.")
+    for s, punct in [(word,"'-’"), (text," '-’.,?!“”")]:
+        if any(x not in punct and not x.isalpha() and unicodedata.category(x) != "Mn" for x in s):
+            raise ValueError("Use a single focus word, letters and simple punctuation. Spell out numbers.")
+    if word not in re.split(r'[ .,“”!?]+', text.lower()):
+        raise ValueError("Include the focus word as a whole word in the sentence.")
+    return word, text
+
+
 def parse_csv(content: str):
     reader = csv.DictReader(io.StringIO(content.lstrip("\ufeff")), strict=True)
     if reader.fieldnames != FIELDS:
@@ -22,16 +37,9 @@ def parse_csv(content: str):
     for line, row in enumerate(reader, start=2):
         try:
             topic, word, text, count = [clean(row[k]) for k in FIELDS]
-            word = word.lower()
+            word, text = wording(word, text)
             goal = int(count)
             if None in row or topic not in TOPICS or not 1 <= goal <= 500:
-                raise ValueError()
-            if not 1 <= len(word) <= 35 or not 2 <= len(text) <= 125 or not text[0].isalpha():
-                raise ValueError()
-            for s, punct in [(word,"'-’"), (text," '-’.,?!“”")]:
-                if any(x not in punct and not x.isalpha() and unicodedata.category(x) != "Mn" for x in s):
-                    raise ValueError()
-            if not word[0].isalpha() or word not in re.split(r'[ .,“”!?]+', text.lower()) or len(text.split()) > 18:
                 raise ValueError()
             if word in words or text.lower() in scripts:
                 raise ValueError()

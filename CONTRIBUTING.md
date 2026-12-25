@@ -29,7 +29,15 @@ greetings,dam,Na dam hiam?,5
 - One active target word per row. It must appear as a complete word in the sentence. Use a short natural sentence, at most 18 words and 125 characters. Spell out numbers. Avoid personal details, songs, copied books and unlicensed translations.
 - Each target has its own goal from 1 to 500 profiles. Choose useful everyday words, questions, various syllable endings, vowel patterns, natural contrasts and speaker-selected spelling. Record spelling conventions and where the prompts originated. Avoid claiming phonetic coverage from a word count alone.
 - Only submit original text you can distribute under CC BY 4.0. Quote CSV fields that contain commas. A batch has at most 400 rows and the pilot supports 2,000 active words.
-- Editing `prompts.csv` changes the first seed for **new databases**. Existing installations use **Word plan → Add original prompts**. A batch is accepted as a whole or rejected. The coverage CSV includes extra reporting columns and is not an import file.
+- Editing `prompts.csv` changes the first seed for **new databases**. To add new rows to an existing installation use **Word plan → Add original prompts**. A batch is accepted as a whole or rejected. The coverage CSV includes extra reporting columns and is not an import file.
+
+## Correct a word or sentence
+
+Sign in at `/team` as an admin. In **Word plan**, find the current prompt and choose **Edit**. Change **Focus word**, **Sentence** or both, then choose **Save changes**. The focus word must appear as a whole word in the sentence. Check that the phrase sounds natural to a Tedim speaker.
+
+- Changing only the focus word keeps the sentence, recordings and approvals together.
+- Changing the sentence creates a new draft with the same topic, goal and active or paused state. It starts at zero recordings. When there are approved or pending clips, check the counts and confirm before saving. The first approved reading verifies the new sentence.
+- Find the original under **Paused**. Its recordings retain the original text and stay out of future exports while paused. If a recording arrives or someone updates the row while you edit, close the editor, refresh and check the latest counts before trying again.
 
 ## Review clips
 
@@ -38,7 +46,7 @@ Use the reviewer key at `/team`. Play the recording to the end. Check the exact 
 - **Approve STT** for clear, accurate speech.
 - **STT + TTS** only with specific project consent, low noise, no strong echo, a consistent voice, clean starts and complete endings. The automatic format and level gate cannot verify the speaker or text.
 - **Request retake** for an incorrect reading, an interrupted word or background noise. This removes the stored audio and shows a reason to its contributor.
-- For a bad script ask the admin to pause the target. Pausing excludes the prompt from new recordings and exports. Resolve pending takes and import the correction as a new row. Never rewrite the words of an existing recording.
+- If the wording itself is wrong, ask an admin to correct it in **Word plan → Edit**. Use **Pause** while the team decides on the wording. A retake request deletes the audio, so reserve it for a problem with the recording.
 - Never use the staff portal to share raw files. A maintainer should review the final release separately.
 
 ## Code contributions

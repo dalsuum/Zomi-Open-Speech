@@ -20,5 +20,31 @@
 summary{cursor:pointer;font-weight:660}
 #plan .listrow .buttons{flex:0 1 auto;gap:7px;justify-content:start}
 #plan input{width:79px}
+#plan .edit{background:var(--light);color:var(--accent);border-color:#bbd8cc;margin-right:5px;gap:6px}
+#plan .updated{border-color:#619b86;background:#f6fcf8}
+#plan .saved,#planNotice{color:var(--accent);font-size:14px;font-weight:620}
+#editPrompt>label:not(.checkline),#editPrompt .spread label{font-size:14px;font-weight:650}
+#editPrompt .spread{margin-top:14px;align-items:baseline;flex-wrap:wrap;gap:6px}
+#editWord,#editText{margin-top:5px;font:17px/1.5 "Segoe UI",Arial,sans-serif}
+#editText{display:block;min-height:87px;resize:vertical}
+#editPrompt small,#editRights,#editSummary{color:var(--muted);font-size:13px}
+#editPrompt small.caution{color:var(--rust)}
+#editHint{display:block;margin-top:5px}
+#editImpact{background:var(--light);border-radius:10px;margin:14px 0 10px;padding:11px 13px;font-size:14px}
+#editImpact.warning{color:#773d19;background:#fff0dc}
+#editPrompt .buttons{margin-top:16px;justify-content:end}
+#editPrompt .primary{width:auto;margin:0}
+#editSummary::first-letter{text-transform:uppercase}
+#editError{color:#8a411b}
 #exportStatus{margin-top:16px}
+@media(max-width:540px){
+ #search{width:100%}
+ #plan .listrow{padding:14px}
+ #plan .listrow .buttons{gap:6px}
+ #plan input{width:58px;padding:7px}
+ #plan .small{font-size:13px;padding:8px;min-height:42px}
+ #plan .edit{margin-right:0}
+ #editPrompt .buttons{gap:8px}
+ #editPrompt .buttons button{padding-inline:13px}
+}
 @media(max-width:720px){.columns{grid-template-columns:1fr}#list{max-height:165px}.listrow{display:block}.listrow .buttons{margin-top:10px}.tabs{gap:6px}.tabs .small{padding:6px 9px;min-height:40px;font-size:13px}.teamtop .brand{font-size:16px}#queue select{max-width:60%}}
