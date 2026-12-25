@@ -64,7 +64,7 @@ Expected health reply is `{"status":"ok"}`. If the proxy is waiting on the app, 
 
 ### Create the owner in the dashboard
 
-If the owner already exists, sign in at `/team` as the owner and select **+ Add admin**. Otherwise, set up your personal account once.
+If the owner already exists, sign in at `/team` as the owner and select **Team access → + Add Team Member**. Otherwise, set up your personal account once.
 
 1. On the VM, keep the **Private owner setup code** shown at the end of the interactive upgrade. It works once for 30 minutes. Keep it out of chat, screenshots and logs. A shared key alone cannot claim ownership.
 2. In your browser, open `/team`, sign in with the current `ADMIN_KEY` and choose **Create owner account**. Enter the setup code, your display name, a username (3–32 characters, starting with a letter or digit) and a new password (15–256 characters) twice.
@@ -82,7 +82,7 @@ If the original admin key is unavailable, the VM operator can still create the o
 
 ### Give each person their own account
 
-1. In the owner dashboard select **+ Add admin** for a new administrator, or **Team access → + Add member** for any staff role. Enter a display name and a unique username. Check the selected role. Team usernames are separate from volunteer usernames.
+1. In the owner dashboard, select **Team access → + Add Team Member**. Enter a display name and a unique username. Each invitation starts with **Reviewer** selected. Choose **Word Editor** or **Admin** if the person needs those permissions. Team usernames are separate from volunteer usernames.
 2. Choose **Create invitation**. Give the username and one-time code to that person privately through a trusted channel. The code appears once and expires in 24 hours. No email is sent. Use **Reissue code** if necessary.
 3. The invited person opens `/team`, chooses **Activate account**, enters the username without `@` and the code, and sets their own password. They can then sign in. Each person should have one account and keep their password private.
 
@@ -90,7 +90,7 @@ If the original admin key is unavailable, the VM operator can still create the o
 | --- | --- | --- | --- | --- |
 | Owner | Yes | Yes | Yes | Yes |
 | Admin | Yes | Yes | Yes | No |
-| Word editor | No | Yes | No | No |
+| Word Editor | No | Yes | No | No |
 | Reviewer | Yes | No | No | No |
 
 All four roles can read the word plan and download coverage CSV. **Change role**, **Disable** and **Reset password** revoke that person's sessions. A password reset invalidates their password and issues a new code. A role change replaces a pending invitation. Disabling preserves history. **Enable** restores a previously activated account or issues a new invitation if activation is required. Each member can **Change password** to sign out all their own devices. Staff sessions expire after eight hours or on restart.

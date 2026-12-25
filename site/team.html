@@ -20,8 +20,7 @@
 </form>
 <div id="panel" hidden>
 <div class="intro"><div><h1>Speech collection</h1><p id="stats"></p><button class="link" id="staffPassword" hidden>Change password</button></div>
-<div class="buttons teamActions"><button id="addAdmin" class="primary small" data-need="manage" aria-haspopup="dialog" hidden>+ Add admin</button>
-<button id="sync" class="line small">Refresh</button></div></div>
+<div class="buttons"><button id="sync" class="line small">Refresh</button></div></div>
 <div class="counters" id="totals"></div>
 <div class="buttons tabs">
 <button class="primary small" data-section="queue" data-need="review">Review</button>
@@ -33,13 +32,13 @@
 </div>
 <aside id="ownerSetup" class="block spread" hidden>
 <div><h3>Set up team access</h3>
-<p>Create your owner account to add admins, assign roles and track activity by name. Have the one-time code from the VM upgrade ready.</p></div>
+<p>Create your owner account to invite team members, assign roles and track activity by name. Have the one-time code from the VM upgrade ready.</p></div>
 <button class="primary small" id="createOwner" aria-haspopup="dialog">Create owner account</button>
 </aside>
 <section id="staff" hidden>
 <div class="spread teamHeading"><div><h2>Team access</h2>
 <p class="explanation">Give each person a separate account. Role changes and suspensions end their sessions.</p></div>
-<button class="primary small" id="addStaff">+ Add member</button></div>
+<button class="primary small" id="addStaff" data-need="manage" aria-haspopup="dialog" hidden>+ Add Team Member</button></div>
 <div id="staffList"></div>
 </section>
 <section id="activity" hidden>

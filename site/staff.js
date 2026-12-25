@@ -1,5 +1,5 @@
 "use strict";
-const roleLabels={owner:"Owner",admin:"Admin",editor:"Word editor",reviewer:"Reviewer",operator:"VM operator"};
+const roleLabels={owner:"Owner",admin:"Admin",editor:"Word Editor",reviewer:"Reviewer",operator:"VM operator"};
 const roleHelp={
  reviewer:"Listen to clips, approve recordings or request a retake. Read the word plan.",
  editor:"Add and edit prompts, set goals and resolve reports. No access to recordings or volunteer names.",
@@ -121,7 +121,7 @@ $("createOwner").onclick=()=>{
    await api("team/owner",{code:code.value,name:name.value,username:username.value,password:password.value,retire:retire.checked});
    staffDialog.close();teamChanged();delete document.body.dataset.member;
    section="staff";cursor=0;
-   await reload();notify("Owner account created. You can now add admins and invite other team members.",true)
+   await reload();notify("Owner account created. Select + Add Team Member to invite someone.",true)
  });
  showStaffDialog("Create owner account",form)
 };
@@ -149,7 +149,7 @@ function setupCode(username,result){
    field,copy,el("p","Shown once. Expires "+when(result.expires)+". If lost, issue a new code from Team access."),
    button("Done","primary",()=>staffDialog.close()))
 }
-function memberForm(member=null,initialRole="reviewer"){
+function memberForm(member=null){
  if(busy||!can("manage"))return;
  const form=el("form");
  const name=member?null:inputFor(form,"Display name","text",60);
@@ -157,7 +157,7 @@ function memberForm(member=null,initialRole="reviewer"){
  if(username){username.autocapitalize="none";username.spellcheck=false;username.minLength=3}
  const label=el("label","Role"),role=el("select"),help=el("p",null,"roleHint");
  for(const value of Object.keys(roleHelp))role.add(new Option(roleLabels[value],value));
- role.value=member?.role||initialRole;
+ role.value=member?.role??"reviewer";
  label.append(role);form.append(label,help);
  role.onchange=()=>{help.textContent=roleHelp[role.value]};role.onchange();
  if(member)form.append(el("p","Saving signs this person out and replaces any unused invitation."));
@@ -169,9 +169,8 @@ function memberForm(member=null,initialRole="reviewer"){
    if(result.code)setupCode(handle,result);else staffDialog.close();
    go("staff");await loadStaff("staff")
  });
- showStaffDialog(member?"Change role · @"+member.username:initialRole==="admin"?"Add admin":"Add team member",form)
+ showStaffDialog(member?"Change role · @"+member.username:"Add Team Member",form)
 }
-$("addAdmin").onclick=()=>memberForm(null,"admin");
 $("addStaff").onclick=()=>memberForm();
 function changeMember(m,action){
  if(busy)return;

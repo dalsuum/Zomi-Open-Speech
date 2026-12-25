@@ -76,7 +76,6 @@ summary{cursor:pointer;font-weight:660}
 #ownerSetup>div{flex:1 1 390px}
 #ownerSetup p{margin-top:4px;color:#385e55}
 #ownerSetup .primary{margin-top:0}
-.teamActions{flex-shrink:0}
 #staffBody label.checkline{display:flex;align-items:flex-start;font-weight:400}
 #staffBody .checkline input{width:18px;flex:none;margin:2px 0 0}
 #staffBody .ownerHint{font-size:14px;margin:6px 0;color:var(--muted)}

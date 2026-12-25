@@ -336,7 +336,7 @@ def main():
                 print("Private owner setup code (one use, 30 minutes)\n"+code)
                 print("At /team, sign in with the admin key and select Create owner account. Keep this code private.")
             else:
-                print("Owner already configured. Sign in at /team as the owner and select + Add admin.")
+                print("Owner already configured. Sign in at /team as the owner, open Team access and select + Add Team Member.")
             return
         creating = sys.argv[1]=="owner"
         if creating == named(c):
