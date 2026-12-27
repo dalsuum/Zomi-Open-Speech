@@ -11,6 +11,7 @@ import ssl
 import time
 
 from fastapi import HTTPException
+import accounts
 import certificate_pdf
 
 LOG = logging.getLogger("uvicorn.error")
@@ -64,8 +65,20 @@ def award(c, speaker=None):
     for row in rows:
         serial="ZOS-"+secrets.token_hex(7).upper()
         c.execute("INSERT INTO certificates(speaker,serial,name,words,issued) VALUES(?,?,?,?,?)",
-                  (row["speaker"],serial,row["name"],total,now()))
+                  (row["speaker"],serial,accounts.certificate_name(row["name"]),total,now()))
     return bool(rows)
+
+
+def sync_names(c, speaker=None):
+    """Repair old snapshots at startup or sync one profile in the same write transaction."""
+    rows=c.execute("""SELECT z.speaker,z.name,a.name AS profile_name
+                      FROM certificates z JOIN accounts a ON a.speaker=z.speaker"""
+                   + (" WHERE z.speaker=?" if speaker is not None else ""),
+                   (speaker,) if speaker is not None else ()).fetchall()
+    for row in rows:
+        name=accounts.certificate_name(row["profile_name"])
+        if name != row["name"]:
+            c.execute("UPDATE certificates SET name=? WHERE speaker=?", (name,row["speaker"]))
 
 
 def start(c):
@@ -73,6 +86,7 @@ def start(c):
     # is ambiguous, so leave that delivery for the volunteer to retry.
     c.execute("DELETE FROM certificate_delivery WHERE state='pending'")
     c.execute("UPDATE certificate_delivery SET state='failed' WHERE state='sending'")
+    sync_names(c)
     award(c)
 
 
@@ -83,6 +97,8 @@ def status(c, speaker):
     state=mail["state"] if mail else "none"
     if state=="ready":
         state="queued" if cert else "verified"
+        if cert and not cert["name"]:
+            state="needsName"
     return {"award":dict(cert) if cert else None, "enabled":enabled(),
             "email":mail["address"] if mail else "", "delivery":state}
 
@@ -189,7 +205,7 @@ def manage(db, speaker, action, data):
         with db(True) as c:
             changed=c.execute("""UPDATE certificate_delivery SET state='ready',attempts=0,due=0,requested=?
                 WHERE speaker=? AND address=? AND state IN ('sent','failed') AND requested<=?
-                AND EXISTS(SELECT 1 FROM certificates WHERE speaker=?)""",
+                AND EXISTS(SELECT 1 FROM certificates WHERE speaker=? AND name!='')""",
                 (now(),speaker,address,now()-60,speaker)).rowcount
             if not changed:
                 raise HTTPException(409,"mailChanged")
@@ -207,7 +223,8 @@ def deliver_one(db):
         c.execute("DELETE FROM certificate_delivery WHERE state='pending' AND expires<=?",(now(),))
         row=c.execute("""SELECT z.*,m.address,m.attempts FROM certificate_delivery m
                         JOIN certificates z ON z.speaker=m.speaker
-                        WHERE m.state='ready' AND m.due<=? ORDER BY m.due,z.issued LIMIT 1""",(now(),)).fetchone()
+                        WHERE m.state='ready' AND m.due<=? AND z.name!=''
+                        ORDER BY m.due,z.issued LIMIT 1""",(now(),)).fetchone()
         if not row:
             return False
         c.execute("UPDATE certificate_delivery SET state='sending' WHERE speaker=?",(row["speaker"],))

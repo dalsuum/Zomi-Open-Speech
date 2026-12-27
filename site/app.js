@@ -259,7 +259,8 @@ async function sendTake(tts){
     if(sent.certificate)info.certificate=sent.certificate;
     skipSet.clear();selectNext();render();
     if(sent.certificate)openCertificate();
-    notify(t(sent.certificate?"certReady":dailyStats(info.mine).today===info.profile.goal?"milestone":"sent"),true);
+    notify(sent.certificate?certificateHeading(sent.certificate.award):
+       t(dailyStats(info.mine).today===info.profile.goal?"milestone":"sent"),true);
     const newer=await api("state").catch(()=>null);
     if(newer&&phase==="idle"&&page==="record"&&newer.mine.some(x=>x.id===sent.id)){
       const before=active?.id;info=newer;active=info.items.find(p=>p.id===before&&available(p));if(!active)selectNext();render()

@@ -25,6 +25,8 @@ For individual staff accounts, [create the owner](#manage-access) after the upgr
 
 ## Certificate email
 
+The standard upgrade reconciles existing certificate names with volunteer profiles at startup. No manual database edits or reissuance are needed. Profiles that still contain an email address in the name field can claim their PDF by selecting **Edit volunteer name** on the certificate. Correcting the name releases any verified copy still queued. Already sent certificates are only sent again on request. The recipient address and verification state are separate from the name.
+
 Private PDF downloads work with the standard upgrade. Email is optional. The default app network is internal. Enabling `compose.mail.yaml` gives the app general outbound network access and publishes no additional ports. The public `CONTACT_EMAIL` stays unchanged.
 
 For Gmail, use a dedicated project sender. Turn on [2-Step Verification and create an app password](https://support.google.com/accounts/answer/185833?hl=en) if your Google account supports it. In a private terminal on the running VM, use the following upgrade commands once.

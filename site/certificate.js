@@ -7,7 +7,11 @@ const certificateCopy={
  certPDF:["Download PDF","PDF ဒေါင်းလုဒ်ယူမယ်"],
  certTitle:["Certificate of Completion","ဖတ်ရှုပြီးစီးကြောင်း ဂုဏ်ပြုလက်မှတ်"],
  certRule:["Submit one recording for every active sentence. Recordings in review count. Retakes and removed clips do not.","လက်ရှိဖွင့်ထားတဲ့ စာကြောင်းတိုင်းအတွက် အသံတစ်ဖိုင်စီ ပို့ပါ။ စစ်ဆေးဆဲအသံတွေကို ထည့်တွက်ပြီး ပြန်ဖတ်ရန်နဲ့ ဖျက်ထားတဲ့အသံတွေကို ချန်ထားပါတယ်။"],
- certName:["The certificate uses your profile name when you finish.","ပြီးစီးချိန်က အကောင့်အမည်ကို လက်မှတ်ပေါ်မှာ သုံးပါမယ်။"],
+ certName:["Your certificate uses your current volunteer name. Saving a correction keeps the certificate ID and date.","လက်မှတ်မှာ လက်ရှိပါဝင်သူအမည်ကို သုံးပါတယ်။ အမည်ပြင်ရင် လက်မှတ်နံပါတ်နဲ့ ရက်စွဲ မပြောင်းပါဘူး။"],
+ certEdit:["Edit volunteer name","ပါဝင်သူအမည် ပြင်မယ်"],
+ certFix:["Your certificate is earned. Replace the email address in Volunteer name to get your PDF.","လက်မှတ်ရပြီးပါပြီ။ PDF ရယူဖို့ ပါဝင်သူအမည်နေရာက အီးမေးလ်လိပ်စာကို ကိုယ့်အမည်နဲ့ ပြင်ပါ။"],
+ certFixTitle:["Update your certificate name","လက်မှတ်အတွက် အမည်ပြင်ပါ"],
+ mailNeedsName:["Delivery will resume when you save your name.","အမည်ပြင်ပြီး သိမ်းလိုက်ရင် PDF ဆက်ပို့ပါမယ်။"],
  certFull:["Some remaining sentences have reached their speaker limits. Contact the project to request more places.","ကျန်စာကြောင်းတချို့မှာ ဖတ်သူပြည့်နေပါတယ်။ နေရာထပ်ဖွင့်ပေးဖို့ စီမံသူကို ဆက်သွယ်ပါ။"],
  certEmpty:["There are no active sentences yet.","လက်ရှိ ဖတ်ရမယ့်စာကြောင်း မရှိသေးပါ။"],
  mailTitle:["Email delivery","အီးမေးလ်နဲ့ လက်ခံရန်"],
@@ -27,7 +31,7 @@ const certificateCopy={
  mailVerified:["Verified. Your PDF will be emailed when you finish.","အတည်ပြုပြီးပါပြီ။ ဖတ်ပြီးရင် PDF ပို့ပေးပါမယ်။"],
  mailQueued:["Your PDF is queued for delivery.","PDF ပို့ရန် စောင့်နေပါတယ်။"],
  mailSending:["Sending your PDF…","PDF ပို့နေပါတယ်…"],
- mailSent:["The mail server accepted your PDF. Check your inbox and spam folder.","မေးလ်ဆာဗာက PDF ကို လက်ခံပြီးပါပြီ။ Inbox နဲ့ Spam မှာ စစ်ကြည့်ပါ။"],
+ mailSent:["The mail server accepted a copy. If you changed your name, download a new PDF or request another email.","မေးလ်ဆာဗာက လက်မှတ်တစ်စောင် လက်ခံပြီးပါပြီ။ အမည်ပြင်ထားရင် PDF အသစ် ဒေါင်းလုဒ်ယူပါ သို့မဟုတ် ထပ်ပို့ခိုင်းပါ။"],
  mailFailed:["Email could not be sent. Please try again later.","အီးမေးလ် မပို့နိုင်ပါ။ ခဏနေမှ ပြန်စမ်းပါ။"],
  invalidEmail:["Enter a valid email address.","မှန်ကန်တဲ့ အီးမေးလ်လိပ်စာ ထည့်ပါ။"],
  badCode:["Incorrect or expired code. Check your inbox or request a new code.","ကုဒ်မှားနေပါတယ် သို့မဟုတ် သက်တမ်းကုန်ပါပြီ။ ကုဒ်အသစ် ပြန်တောင်းနိုင်ပါတယ်။"],
@@ -47,12 +51,15 @@ function progressText(p){
  return lang?"စာကြောင်း "+fmt(p.total)+" ကြောင်းမှာ "+fmt(p.count)+" ကြောင်း ပို့ပြီးပါပြီ":
    fmt(p.count)+" of "+fmt(p.total)+" sentences recorded"
 }
+function certificateHeading(a){
+ return t(!a?"certificate":a.name?"certReady":"certFixTitle")
+}
 function certificateBar(){
  const a=info.certificate.award,p=recordingProgress(info.items,info.mine);
  const box=el("div",null,"awardBar"+(a?" earned":""));
  const desc=el("div"),seal=el("span",null,"awardSeal");
  seal.append(icon("wave"));
- desc.append(el("b",t(a?"certReady":"certificate")),el("small",a?awardCount(a.words):progressText(p)));
+ desc.append(el("b",certificateHeading(a)),el("small",a?awardCount(a.words):progressText(p)));
  if(!a&&p.total){
    const progress=el("progress");progress.max=p.total;progress.value=p.count;
    progress.setAttribute("aria-label",t("certificate"));desc.append(progress)
@@ -72,16 +79,20 @@ function openCertificate(){
    card.classList.add("issued");
    const date=new Date(a.issued*1000).toLocaleDateString(lang?"my-MM":"en-GB",
       {day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
-   const name=el("b",a.name);name.dir="auto";
-   const download=el("a",t("certPDF"),"primary");
-   download.href="/api/certificate/"+encodeURIComponent(a.serial)+".pdf";download.download=a.serial+".pdf";
+   const name=a.name?el("b",a.name):el("p",t("certFix"));name.dir="auto";
    card.append(el("small","ZOMI OPEN SPEECH"),el("h3",t("certTitle")),name,el("p",awardCount(a.words)),
-     el("small",date),el("small",a.serial,"serial"),download)
+     el("small",date),el("small",a.serial,"serial"));
+   if(a.name){
+     const download=el("a",t("certPDF"),"primary");
+     download.href="/api/certificate/"+encodeURIComponent(a.serial)+".pdf";download.download=a.serial+".pdf";
+     card.append(download)
+   }
  }else{
    const p=recordingProgress(info.items,info.mine);
    card.append(el("h3",progressText(p)),el("p",t("certRule")),el("small",t("certName")));
    if(p.blocked)card.append(el("p",t("certFull")+" "+info.contact))
  }
+ card.append(button(t("certEdit"),a&&!a.name?"primary":"link certEdit",()=>editAccount({fromCertificate:true})));
  mail.append(el("h3",t("mailTitle")));
  const feedback=el("p","","caution");
  feedback.setAttribute("role","alert");
@@ -118,15 +129,15 @@ function openCertificate(){
    if(verify)mail.append(button(t("mailAgain"),"link",()=>update("request")));
    else mail.append(el("small",t("mailPrivacy")))
  }else if(enabled){
-   const message={verified:"mailVerified",queued:"mailQueued",sending:"mailSending",sent:"mailSent",failed:"mailFailed"};
+   const message={verified:"mailVerified",queued:"mailQueued",needsName:"mailNeedsName",sending:"mailSending",sent:"mailSent",failed:"mailFailed"};
    mail.append(el("p",t(message[delivery])));
-   if(["sent","failed"].includes(delivery))mail.append(button(t("mailResend"),"link",()=>update("resend")));
+   if(a?.name&&["sent","failed"].includes(delivery))mail.append(button(t("mailResend"),"link",()=>update("resend")));
    if(["queued","sending"].includes(delivery))mail.append(button(t("mailCheck"),"link",()=>update("check")))
  }
  if(email&&delivery!=="sending"){
    mail.append(button(t(delivery==="pending"?"mailCancel":"mailRemove"),"link caution",()=>update("remove")))
  }
  mail.append(feedback);
- openModal(t(a?"certReady":"certificate"),card,mail);
+ openModal(certificateHeading(a),card,mail);
  $("modal").scrollTop=0
 }

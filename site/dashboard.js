@@ -111,17 +111,19 @@ function drawDashboard(){
  const seconds=Math.round(totals.seconds);
  $("seconds").replaceChildren(icon("clock"),el("span",t("listening")),el("b",Math.floor(seconds/60)+"m "+seconds%60+"s"))
 }
-function editAccount(){
+function editAccount({fromCertificate=false}={}){
  if(phase!=="idle"||!info.profile)return;
  const settings=el("form",null,"settings"),name=el("input"),goal=el("select");
  name.value=info.profile.name;name.maxLength=60;name.required=true;name.autocomplete="name";name.dir="auto";
  const label=el("label",t("fullName")),daily=el("label",t("daily"));
+ const hint=el("small",t(info.certificate?.award?"certName":"nameHint"));
+ hint.id="profileNameHint";name.setAttribute("aria-describedby",hint.id);
  label.append(name);daily.append(goal);
  for(const n of [3,5,10,15,20])goal.append(new Option(String(n),String(n)));
  goal.value=String(info.profile.goal);
  const submit=el("button",t("save"),"primary"),feedback=el("p","","caution");
  feedback.setAttribute("role","alert");
- settings.append(el("b","@"+info.profile.username+" · "+t("publicId")+" "+info.speaker),label,
+ settings.append(el("b","@"+info.profile.username+" · "+t("publicId")+" "+info.speaker),label,hint,
    el("small",t("privateName")+" "+info.contact),daily,feedback,submit);
  const row=el("div",null,"spread");
  const exit=button(t("signout"),"link caution",async()=>{
@@ -134,11 +136,16 @@ function editAccount(){
  settings.onsubmit=async e=>{
    e.preventDefault();submit.disabled=true;
    try{
-     await api("account/profile",{name:name.value,goal:Number(goal.value)});closeModal();await refresh();notify(t("saved"),true)
+     await api("account/profile",{name:name.value,goal:Number(goal.value)});
+     if(!fromCertificate&&settings.isConnected)closeModal();
+     await refresh();
+     if(fromCertificate&&settings.isConnected&&$("modal").open)openCertificate();
+     notify(t("saved"),true)
    }catch(e){if($("modal").open)feedback.textContent=errorText(e);else notify(errorText(e))}
    finally{submit.disabled=false}
  };
- openModal(t("settings"),button(t("certificate"),"link",openCertificate),settings,row)
+ openModal(t("settings"),button(t("certificate"),"link",openCertificate),settings,row);
+ if(fromCertificate){$("modal").scrollTop=0;name.focus();name.select()}
 }
 function changePassword(){
  const form=el("form",null,"settings"),feedback=el("p","","caution");

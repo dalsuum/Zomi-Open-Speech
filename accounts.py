@@ -45,6 +45,19 @@ def volunteer_name(data):
     return name
 
 
+def certificate_name(name):
+    """Leave legacy email-shaped names off the certificate until the owner fixes them."""
+    return "" if "@" in unicodedata.normalize("NFKC", name) else name
+
+
+def profile_name(data):
+    # Staff display names use the shared validator without the certificate rule.
+    name = volunteer_name(data)
+    if not certificate_name(name):
+        raise HTTPException(400, "nameEmail")
+    return name
+
+
 def handle(data):
     user = field(data, "username").strip().lower()
     if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{2,31}", user):

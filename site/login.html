@@ -27,7 +27,8 @@
 <h1 id="authTitle"></h1><p id="authSubtitle"></p>
 <form id="authForm" method="post" action="/api/account/login">
 <div id="nameField" hidden><label for="fullName" data-t="fullName"></label>
-<div class="field"><i data-icon="user"></i><input required disabled id="fullName" autocomplete="name" dir="auto" maxlength="60"></div></div>
+<div class="field"><i data-icon="user"></i><input required disabled id="fullName" autocomplete="name" dir="auto" maxlength="60" aria-describedby="nameHint"></div>
+<small id="nameHint" data-t="nameHint"></small></div>
 <label for="username" data-t="username">Username</label>
 <div class="field"><i data-icon="user"></i><input id="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required></div>
 <small id="handleHelp" hidden data-t="handleError"></small>

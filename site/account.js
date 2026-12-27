@@ -2,6 +2,8 @@
 const accountCopy={
  fullName:["Volunteer name","ပါဝင်သူအမည်"],username:["Username","အကောင့်အမည်"],password:["Password","စကားဝှက်"],
  nameError:["Enter a name of up to 60 characters.","အမည်ကို စာလုံး ၆၀ အတွင်း ထည့်ပါ။"],
+ nameEmail:["Enter your name without an email address or @ sign.","အီးမေးလ်လိပ်စာနဲ့ @ သင်္ကေတ မပါဘဲ ကိုယ့်အမည်ကို ထည့်ပါ။"],
+ nameHint:["Enter the name you want on your certificate. Email delivery is set up separately.","လက်မှတ်ပေါ်မှာ ဖော်ပြစေချင်တဲ့ အမည်ကို ဖြည့်ပါ။ အီးမေးလ်လိပ်စာကို သီးခြား ထည့်နိုင်ပါတယ်။"],
  handleError:["3–32 English letters, numbers, dots, dashes or underscores. Start with a letter or number.","အင်္ဂလိပ်စာလုံး၊ ဂဏန်း၊ အစက်၊ - နဲ့ _ စုစုပေါင်း ၃–၃၂ လုံးသုံးပါ။ စာလုံး သို့မဟုတ် ဂဏန်းနဲ့ စပါ။"],
  handleTaken:["This username is taken. Try another.","ဒီအကောင့်အမည်ကို သုံးပြီးသားပါ။ တခြားအမည်ရွေးပါ။"],
  credentials:["Check your username and password.","အကောင့်အမည်နဲ့ စကားဝှက် ပြန်စစ်ပါ။"],

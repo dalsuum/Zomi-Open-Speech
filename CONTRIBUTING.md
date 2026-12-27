@@ -16,7 +16,9 @@
 
 Open your initials → **My account → My certificate** to check progress. Check the spelling of your profile name before your final recording. Submit a reading for every active sentence. Your own waiting and approved clips count once per sentence. Retake requests, withdrawals and paused sentences do not count. If another speaker filled the last place for a sentence you still need, ask the admin to raise its **Speaker goal**.
 
-After the final submission, choose **Download PDF**. You can also return to **My voice → View certificate**. Your certificate records your name, sentence count, issue date and unique ID at that milestone. Later changes to your profile, clips or the word plan leave it intact. Reviewers still check each clip separately for release.
+After the final submission, choose **Download PDF**. You can also return to **My voice → View certificate**. Your certificate keeps its original sentence count, issue date and unique ID even if you change your name, remove clips or the word plan grows. Reviewers still check each clip separately for release.
+
+To correct the name, choose **Edit volunteer name → Save changes** on the certificate or edit **Volunteer name** in **My account**. Enter the name you want printed. Keep email addresses in the separate delivery field. If an email address was saved as your name, the app holds downloads and queued delivery until you correct it. Your recordings and certificate remain in place. Download a fresh PDF after saving. For a previously emailed certificate, choose **Email the PDF again** for an updated attachment. A name correction alone does not send a second copy.
 
 For an emailed copy, enter your own Gmail or other email address in **My certificate** if delivery is enabled. Select **Send verification code** and enter the six digits from your inbox within 10 minutes. Once verified, the app sends the PDF when you finish, or immediately if you already finished. **Check delivery** shows the latest status. Check spam before requesting another copy. **Remove email** clears the address from your account. You never need to give the site your mailbox password.
 

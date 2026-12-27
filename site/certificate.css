@@ -11,6 +11,7 @@
 .awardCard h3:lang(my){font-family:inherit;font-size:17px;font-weight:600;line-height:1.8}
 .awardCard>b{display:block;color:#11644e;margin-top:8px;font-size:23px}
 .awardCard .primary{width:auto}
+.awardCard .certEdit{display:block;margin:8px auto 0}
 .awardCard.issued{
  --band:clamp(16px,4vw,26px);
  position:relative;padding:25px calc(var(--band) + 18px);border:0;border-radius:4px;

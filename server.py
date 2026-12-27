@@ -310,12 +310,13 @@ def account_action(req, response, action, data):
         return {"ok": True}
 
     if action == "profile":
-        name, goal = accounts.volunteer_name(data), data.get("goal")
+        name, goal = accounts.profile_name(data), data.get("goal")
         if type(goal) is not int or goal not in (3, 5, 10, 15, 20):
             fail("input")
         with db(True) as c:
             member = volunteer(c, req)
             c.execute("UPDATE accounts SET name=?, goal=? WHERE speaker=?", (name, goal, member["speaker"]))
+            certificates.sync_names(c, member["speaker"])
         return {"ok": True}
 
     if action == "password":
@@ -333,7 +334,7 @@ def account_action(req, response, action, data):
 
     username = accounts.handle(data)
     if action == "register":
-        name = accounts.volunteer_name(data)
+        name = accounts.profile_name(data)
         if data.get("adult") is not True:
             fail("adultRequired")
         previous = accounts.field(data, "legacy").strip()
@@ -406,6 +407,8 @@ def certificate_download(serial:str, req:Request):
         award=c.execute("SELECT * FROM certificates WHERE speaker=? AND serial=?",(speaker,serial)).fetchone()
     if not award:
         fail("missing",404)
+    if not award["name"]:
+        fail("nameEmail",409)
     if not allow(req,"certificate-download",30,300):
         fail("rate",429)
     return Response(certificate_pdf.render(award),media_type="application/pdf",
