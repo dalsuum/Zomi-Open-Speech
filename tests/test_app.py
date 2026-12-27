@@ -19,7 +19,7 @@ import audio_io
 import server
 import accounts
 import secrets
-from prompts import parse_csv
+from prompts import MAX_ACTIVE, parse_csv
 
 ORIGIN="http://127.0.0.1:8000"
 HEAD={"Origin":ORIGIN,"X-Zomi":"1"}
@@ -211,7 +211,7 @@ class App(unittest.TestCase):
                      dict(text="Dam "+"na "*18),dict(text="Dam "+"a"*122),dict(text=None),
                      dict(text="<script>"),dict(word=["dam"]),dict()]:
             self.assertEqual(self.edit(p,**case).status_code,400,case)
-        self.assertEqual(self.edit(p,word="LUNGDAM",text="Lungdam!").status_code,409)
+        self.assertEqual(self.edit(p,word="LUNGDAM",text="Lungdam mahmah ing!").status_code,409)
         self.assertEqual(self.edit(p,word="mahmah",text="lungdam mahmah ing.").status_code,409)
         self.assertEqual(self.prompt(),p)
         self.assertEqual(len(self.team.get("/api/team/overview").json()["items"]),80)
@@ -344,19 +344,59 @@ class App(unittest.TestCase):
         route="/api/team/prompt"
         data=dict(topic="learning",word="test",text="Test phrase.",goal=1,permission=True)
         self.assertEqual(self.team.post(route,json=data).status_code,201)
-        for change in [{},dict(word="TEST",text="Test again!"),dict(word="phrase",text="TEST PHRASE."),
-                       dict(word="dam",text="Dam example.")]:
+        for change in [{},dict(word="TEST",text="Test, phrase!"),dict(word="phrase",text="TEST PHRASE."),
+                       dict(word="dam",text="Na DAM hiam.")]:
             self.assertEqual(self.team.post(route,json={**data,**change}).status_code,409)
-        batch=dict(csv="topic,word,text,goal\nother,new,New word.,5\nother,test,Test word.,5\n",permission=True)
+        batch=dict(csv="topic,word,text,goal\nother,new,New word.,5\nother,test,Test phrase.,5\n",permission=True)
         self.assertEqual(self.team.post("/api/team/import",json=batch).status_code,409)
         self.assertEqual(len(self.a.get("/api/state").json()["items"]),81)
         with server.db(True) as c:
             c.executemany("INSERT INTO prompts(topic,word,text,goal) VALUES('other',?,?,5)",
-                          [(f"entry{i}",f"Entry {i}.") for i in range(1918)])
+                          [(f"entry{i}",f"Entry {i}.") for i in range(MAX_ACTIVE-82)])
         last=dict(data,word="new",text="New word.",goal=500)
         self.assertEqual(self.team.post(route,json=last).status_code,201)
         self.assertEqual(self.team.post(route,json=dict(data,word="next",text="Next word.")).json()["detail"],"limit")
         self.assertEqual(self.team.post("/api/team/import",json=batch).json()["detail"],"limit")
+
+    def test_reuse_label_after_upgrade_preserves_audio_and_independent_goals(self):
+        uid=self.add()
+        self.assertEqual(self.decision(uid,"both").status_code,200)
+        with server.db(True) as c:
+            c.execute("CREATE UNIQUE INDEX word_once ON prompts(word) WHERE active=1")
+        server.boot()
+        self.team.post("/api/team/login",json={"key":KEY})
+        same_word=dict(topic="greetings",word="dam",text="Na nu a dam hiam?",goal=4,permission=True)
+        created=self.team.post("/api/team/prompt",json=same_word)
+        self.assertEqual(created.status_code,201,created.text)
+        new=self.prompt(created.json()["id"])
+        self.assertEqual((new["goal"],new["approved"],self.prompt()["approved"]),(4,0,1))
+        self.assertEqual(self.edit(new,word="nu").status_code,200)
+        self.assertEqual(self.edit(self.prompt(new["id"]),word="dam",text="Na pa a dam hiam?").status_code,200)
+        batch=dict(csv="topic,word,text,goal\nother,dam,Na lawm a dam hiam?,3\nother,dam,Ka nu a dam hi.,2\n",permission=True)
+        self.assertEqual(self.team.post("/api/team/import",json=batch).json()["count"],2)
+        self.assertEqual(self.team.post("/api/team/import",json=batch).status_code,409)
+        server.boot()
+        self.team.post("/api/team/login",json={"key":KEY})
+        self.assertEqual(self.a.get("/api/state").json()["mine"][0]["id"],uid)
+        self.assertEqual(self.prompt()["approved"],1)
+        with server.db() as c:
+            self.assertFalse(c.execute("PRAGMA foreign_key_check").fetchall())
+            self.assertEqual(c.execute("SELECT count(*) FROM prompts WHERE word='dam' AND active=1").fetchone()[0],4)
+        z=self.team.get("/api/team/export/stt")
+        with zipfile.ZipFile(io.BytesIO(z.content)) as archive:
+            self.assertIn("train/"+uid+".wav",archive.namelist())
+
+    def test_duplicate_sentence_check_on_reactivation_and_csv(self):
+        self.team.post("/api/team/prompt/1",json={"active":False})
+        new=dict(topic="greetings",word="hiam",text="NA dam HIAM.",goal=5,permission=True)
+        self.assertEqual(self.team.post("/api/team/prompt",json=new).status_code,201)
+        self.assertEqual(self.team.post("/api/team/prompt/1",json={"active":True}).status_code,409)
+        self.assertEqual(self.prompt()["active"],0)
+        header="topic,word,text,goal\n"
+        with self.assertRaises(ValueError):
+            parse_csv(header+"home,inn,Inn ah.,5\nother,ah,INN ah?,4\n")
+        with self.assertRaises(ValueError):
+            parse_csv(header+"".join("home,inn,Inn "+("a"*(1+i//26))+chr(97+i%26)+".,5\n" for i in range(401)))
 
     def test_batch_import(self):
         header="topic,word,text,goal\n"
@@ -365,7 +405,7 @@ class App(unittest.TestCase):
         self.assertRaises(ValueError,parse_csv,header+"other,test,=Bad Test.,2\n")
         route="/api/team/import"
         self.assertEqual(self.team.post(route,json={"csv":csvdata}).status_code,400)
-        self.assertEqual(self.team.post(route,json={"csv":csvdata+"home,inn,Inn ah.,4\n","permission":True}).status_code,409)
+        self.assertEqual(self.team.post(route,json={"csv":csvdata+"home,dam,Na dam hiam?,4\n","permission":True}).status_code,409)
         self.assertEqual(self.team.post(route,json={"csv":csvdata,"permission":True}).json()["count"],1)
         server.boot()
         self.assertEqual(len(self.a.get("/api/state").json()["items"]),81)

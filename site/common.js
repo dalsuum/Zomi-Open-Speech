@@ -48,6 +48,36 @@ function el(tag,text,cls=""){
 function button(text,cls,fn){
  const b=el("button",text,cls);b.type="button";b.onclick=fn;return b
 }
+// Keep the mounted list small, especially when each row has an audio player.
+// Search and counters still use the entire collection.
+function pageRows(id,rows,filter,redraw,myanmar=false,reveal=null){
+ const size=50,host=$(id);
+ let bar=$(id+"Pages");
+ if(!bar){
+   bar=el("div",null,"buttons");
+   bar.id=id+"Pages";host.before(bar)
+ }
+ if(bar.dataset.filter!==filter){bar.dataset.filter=filter;bar.dataset.page="0"}
+ const last=Math.max(0,Math.ceil(rows.length/size)-1);
+ const index=reveal==null?-1:rows.findIndex(r=>r.id===reveal);
+ const page=index>=0?Math.floor(index/size):Math.min(last,Number(bar.dataset.page||0));
+ bar.dataset.page=String(page);
+ const start=page*size,end=Math.min(start+size,rows.length);
+ bar.replaceChildren();bar.hidden=last===0;
+ if(last){
+   const go=where=>()=>{
+     bar.dataset.page=String(where);redraw();
+     bar.scrollIntoView({block:"center"})
+   };
+   const prev=button(myanmar?"← နောက်သို့":"← Previous","line small",go(page-1));
+   const next=button(myanmar?"ရှေ့သို့ →":"Next →","line small",go(page+1));
+   prev.disabled=page===0;next.disabled=page===last;
+   const count=el("span",(start+1)+"–"+end+" / "+rows.length,"muted");
+   count.setAttribute("role","status");
+   bar.append(prev,count,next)
+ }
+ return rows.slice(start,end)
+}
 function notify(text="",success=false){
  const n=$("note");n.textContent=text;n.hidden=!text;n.classList.toggle("ok",success);
  if(text&&!success&&n.getBoundingClientRect().bottom<0)n.scrollIntoView({block:"nearest"})

@@ -1,11 +1,13 @@
 "use strict";
 let model,selected,heard=false,cursor=0,section="queue",busy=false;
 const messages={login:"Check your sign-in details and try again.",admin:"Your role does not allow this action.",rate:"Too many attempts. Wait a few minutes.",
- conflict:"Another active prompt already uses that word or sentence. Nothing was changed.",disabled:"This prompt is paused.",empty:"No eligible clips yet.",
+ conflict:"An active prompt already uses this sentence. Check spelling, spacing and punctuation.",disabled:"This prompt is paused.",empty:"No eligible clips yet.",
+ activeRevision:"Another version of this sentence is active. Check the revision history before switching versions.",
  promptChanged:"This prompt or its recordings changed. Close this window, refresh the list and review the latest version.",
  confirmRevision:"Confirm how to handle the existing recordings.",unchanged:"Change the word or sentence before saving.",
  changed:"This clip has changed. Refresh the queue.",busy:"An export is already being built.",storage:"Not enough space for this export.",
- rights:"Confirm that you can share the text for training and public release under CC BY 4.0.",limit:"The pilot supports 2,000 active prompts. Pause unused prompts first."};
+ rights:"Confirm that you can share the text for training and public release under CC BY 4.0.",limit:"The collection supports 10,000 active sentences. This change would exceed the limit."};
+let revealPrompt=null;
 function can(permission){return model?.permissions?.includes(permission)}
 function loginForm(){
  resetStaffUI();delete document.body.dataset.member;
@@ -14,6 +16,7 @@ function loginForm(){
  $("panel").hidden=$("logout").hidden=true;$("login").hidden=$("back").hidden=false;
  for(const id of ["plan","list","voice","read","alias","details","stats","totals","roster"])$(id).replaceChildren();
  model=selected=null;cursor=0;section="queue";
+ $("planPages")?.remove();$("planCount").textContent="";revealPrompt=null;
  $("csv").value=$("csvFile").value="";$("rights").checked=false;
  $("state").value="waiting";$("which").value="current";$("search").value=""
 }
@@ -79,6 +82,7 @@ function display(){
  $("ownerSetup").hidden=!!model.member.id||role!=="admin";
  if(document.querySelector('[data-section="'+section+'"]').hidden)section="library";
  if(can("words")){
+   $("planCount").textContent=items.filter(p=>p.active).length.toLocaleString("en")+" / 10,000 active sentences";
    $("newTopic").replaceChildren(...model.topics.map(t=>new Option(t[0].toUpperCase()+t.slice(1),t,t==="other",t==="other")));
    $("csvTopics").textContent="Available topics include "+model.topics.join(", ")+"."
  }
@@ -175,7 +179,7 @@ $("editPrompt").onsubmit=event=>{
      $("editError").hidden=false;$("editError").scrollIntoView({block:"nearest"});return
    }finally{controls.forEach(n=>n.disabled=false)}
    closeModal();
-   await reload();
+   revealPrompt=saved.id;await reload();
    const message=adding?"Word added as a new draft.":saved.revised?"Sentence saved as a new draft.":"Focus word updated.";
    const row=$("plan").querySelector('[data-prompt="'+saved.id+'"]');
    if(row){
@@ -196,8 +200,10 @@ function drawPlan(){
  const rows=model.items.filter(p=>p.text.toLowerCase().includes(query)&&
     (filter==="all"||(filter==="current"&&!p.earlier)||(filter==="issues"&&Object.keys(p.flags).length)||
       (filter==="active"&&p.active)||(filter==="paused"&&!p.active)||(filter==="draft"&&!p.verified&&!p.earlier)));
+ const visible=pageRows("plan",rows,JSON.stringify([filter,query]),drawPlan,false,revealPrompt);
+ revealPrompt=null;
  if(!rows.length){$("plan").replaceChildren(el("p","No matching prompts.","empty"));return}
- $("plan").replaceChildren(...rows.map(p=>{
+ $("plan").replaceChildren(...visible.map(p=>{
    const card=el("article",null,"listrow"),desc=el("div"),acts=el("div",null,"buttons");
    card.dataset.prompt=p.id;
    desc.append(el("h3",p.word+" · "+p.text),el("p",[p.topic,p.active?"Active":p.earlier?"Paused · Earlier version":"Paused",p.verified?"Verified":"Draft",p.approved+"/"+p.goal+" approved",p.waiting+" waiting"].join(" · ")));

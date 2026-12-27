@@ -30,7 +30,7 @@ import retention
 import certificates
 import certificate_pdf
 from audio_io import AudioIssue, MAX_BYTES, prepare, wav
-from prompts import TOPICS, parse_csv, prompt_row, wording
+from prompts import MAX_ACTIVE, TOPICS, parse_csv, prompt_row, script_key, wording
 
 ROOT = Path(__file__).resolve().parent
 SITE = ROOT/"site"
@@ -52,7 +52,6 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS prompts(
  id INTEGER PRIMARY KEY, topic TEXT NOT NULL, word TEXT NOT NULL, text TEXT NOT NULL,
  goal INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1, verified INTEGER NOT NULL DEFAULT 0);
-CREATE UNIQUE INDEX IF NOT EXISTS word_once ON prompts(word) WHERE active=1;
 CREATE UNIQUE INDEX IF NOT EXISTS script_once ON prompts(text COLLATE NOCASE) WHERE active=1;
 CREATE TABLE IF NOT EXISTS prompt_revisions(
  prompt INTEGER PRIMARY KEY REFERENCES prompts(id), previous INTEGER NOT NULL REFERENCES prompts(id),
@@ -120,6 +119,9 @@ def boot():
         c.execute("PRAGMA journal_mode=WAL")
         c.executescript(SCHEMA + accounts.SCHEMA + certificates.SCHEMA + staff.SCHEMA + retention.SCHEMA)
     with db(True) as c:
+        # Legacy installations made the focus label unique. All recordings
+        # and revision chains already use the sentence's immutable prompt ID.
+        c.execute("DROP INDEX IF EXISTS word_once")
         staff.migrate(c)
         retention.initialize(c)
         c.execute("DELETE FROM sessions")
@@ -720,6 +722,18 @@ async def review(uid:str,req: Request):
     return {"ok":True}
 
 
+def check_scripts(c, texts, *, exclude=None):
+    """Call under BEGIN IMMEDIATE. Leave legacy spelling and recordings intact."""
+    wanted = {script_key(text): n for n, text in enumerate(texts, start=2)}
+    for row in c.execute("SELECT id,text FROM prompts WHERE active=1"):
+        if row["id"] != exclude:
+            line = wanted.get(script_key(row["text"]))
+            if line is not None:
+                if len(wanted) > 1:
+                    fail(f"Row {line} matches active prompt #{row['id']}. Nothing was imported.",409)
+                fail("conflict",409)
+
+
 @app.post("/api/team/prompt/{pid}/edit")
 async def edit_prompt(pid:int, req:Request):
     check_team(req,"words")
@@ -746,14 +760,13 @@ async def edit_prompt(pid:int, req:Request):
             fail("promptChanged",409)
         if p["word"]==word and p["text"]==text:
             fail("unchanged")
-        if p["active"] and c.execute("""SELECT 1 FROM prompts WHERE active=1 AND id!=?
-                AND (word=? OR text=? COLLATE NOCASE)""",(pid,word,text)).fetchone():
-            fail("conflict",409)
         if p["text"]==text:
             # The exact transcript is unchanged. The focus word is a coverage label.
             c.execute("UPDATE prompts SET word=? WHERE id=?",(word,pid))
             staff.log(c,user,"words","Edited focus word",f"Prompt #{pid}",previous=p["word"],current=word)
             return {"id":pid,"revised":False}
+        if p["active"]:
+            check_scripts(c,[text],exclude=pid)
         if (p["approved"] or p["waiting"]) and obj.get("confirmRevision") is not True:
             fail("confirmRevision",409)
         # Even an empty prompt may already be on a volunteer's screen. Never reuse its
@@ -785,8 +798,17 @@ async def change_prompt(pid:int,req:Request):
         active=obj.get("active",bool(p["active"]))
         if type(goal)!=int or not 1<=goal<=500 or type(active)!=bool:
             fail("input")
-        if active and not p["active"] and c.execute("SELECT COUNT(*) FROM prompts WHERE active=1").fetchone()[0]>=2000:
-            fail("limit",409)
+        if active and not p["active"]:
+            if c.execute("SELECT COUNT(*) FROM prompts WHERE active=1").fetchone()[0]>=MAX_ACTIVE:
+                fail("limit",409)
+            # Only one revision of a given prompt may be active, even if
+            # both revisions now have distinct text and distinct labels.
+            if c.execute("""SELECT 1 FROM prompts q LEFT JOIN prompt_revisions r ON r.prompt=q.id
+                            WHERE q.active=1 AND COALESCE(r.first_id,q.id)=
+                            COALESCE((SELECT first_id FROM prompt_revisions WHERE prompt=?),?)""",
+                         (pid,pid)).fetchone():
+                fail("activeRevision",409)
+            check_scripts(c,[p["text"]])
         try:
             c.execute("UPDATE prompts SET goal=?,active=? WHERE id=?",(goal,int(active),pid))
         except sqlite3.IntegrityError:
@@ -804,8 +826,9 @@ def insert_prompts(req, rows, batch=False):
     # Hold the write lock from the capacity check through the final insert.
     with db(True) as c:
         user=actor(c,req,"words")
-        if c.execute("SELECT COUNT(*) FROM prompts WHERE active=1").fetchone()[0]+len(rows)>2000:
+        if c.execute("SELECT COUNT(*) FROM prompts WHERE active=1").fetchone()[0]+len(rows)>MAX_ACTIVE:
             fail("limit")
+        check_scripts(c,[r[2] for r in rows])
         try:
             sql="INSERT INTO prompts(topic,word,text,goal) VALUES(?,?,?,?)"
             ids=[c.execute(sql,row).lastrowid for row in rows]

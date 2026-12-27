@@ -112,3 +112,31 @@ test("progress counts current submissions by local day and excludes removed audi
   assert.equal(stats.totals.accepted,3);assert.equal(stats.totals.waiting,1);
   assert.equal(stats.totals.retry,1);assert.equal(box.dailyStats([],today).week,0)
 });
+
+test("separate prompts sharing a word and a large history still select the unread sentence",()=>{
+  const srcApp=src("app.js");
+  const core=srcApp.slice(srcApp.indexOf("const done="),srcApp.indexOf("function sessionBar"));
+  const items=Array.from({length:5000},(_,id)=>({id,word:"dam",topic:"greetings",goal:5,approved:1,waiting:0}));
+  const mine=items.slice(0,-1).map(p=>({prompt:p.id,status:"both"}));
+  const box={info:{items,mine},active:null,topic:"all",skipSet:new Set()};
+  vm.runInNewContext(core,box);box.selectNext();assert.equal(box.active.id,4999);
+  box.info.mine=[...mine,{prompt:4999,status:"waiting"}];box.selectNext();
+  assert.equal(box.active,null)
+});
+
+test("pagination keeps 50 rows, resets on filter and reveals a newly edited sentence",()=>{
+  const source=src("common.js");
+  const box={};const elements={};
+  const tag=()=>({dataset:{},before(bar){elements[bar.id]=bar},replaceChildren(){this.children=[]},
+    append(...nodes){this.children.push(...nodes)},scrollIntoView(){},setAttribute(){}});
+  elements.catalog=tag();
+  Object.assign(box,{$:id=>elements[id],button:(text,style,click)=>({text,click}),el:tag});
+  vm.runInNewContext(source.slice(source.indexOf("function pageRows"),source.indexOf("function notify")),box);
+  const rows=Array.from({length:5001},(_,id)=>({id}));
+  let items;
+  function draw(key="all",reveal=null){items=box.pageRows("catalog",rows,key,()=>draw(),false,reveal)}
+  draw();assert.equal(items.length,50);elements.catalogPages.children[2].click();
+  assert.equal(items[0].id,50);draw("filtered");assert.equal(items[0].id,0);
+  draw("all",5000);assert.equal(items[0].id,5000);assert.equal(items.length,1);
+  assert.equal(elements.catalogPages.children[2].disabled,true)
+});

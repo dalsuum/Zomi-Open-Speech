@@ -8,7 +8,8 @@ const copy={...accountCopy,...dashboardCopy,...certificateCopy,
   send:["Submit clip","အသံပို့မယ်"],privacy:["Audio stays on your device until you submit it.","မပို့မချင်း အသံကို ဒီစက်မှာပဲ ထားပါတယ်။"],
   use:["How we use your voice","အသံကို ဘယ်လိုသုံးမလဲ"],goal:["Community goal","အားလုံးရဲ့ ရည်မှန်းချက်"],
   view:["View word list","စာရင်းကြည့်မယ်"],about:["About","အကြောင်း"],team:["Review team","စိစစ်သူများ"],
-  wordIntro:["Each word comes with a sentence. Pick one that still needs a speaker.","စကားလုံးတိုင်းအတွက် ဖတ်ရမယ့်စာကြောင်း ပါပါတယ်။ ပြောသူလိုနေသေးတဲ့ စကားလုံးကို ရွေးပါ။"],
+  wordIntro:["A focus word can appear in several sentences. Choose a sentence that needs a speaker.","စကားလုံးတူပေမယ့် စာကြောင်းကွဲနိုင်ပါတယ်။ အသံလိုသေးတဲ့ စာကြောင်းကို ရွေးပါ။"],
+  sentences:["Sentences","စာကြောင်းများ"],
   auto:["Choose for me","စာကြောင်း ရွေးပေးပါ"],all:["All topics","အားလုံး"],filter:["All words","အားလုံး"],need:["Needs voices","အသံလိုသေး"],filled:["Complete","ပြည့်ပြီ"],
   greetings:["Greetings","နှုတ်ဆက်စကား"],home:["Home & family","အိမ်နဲ့ မိသားစု"],food:["Food & drink","အစားအသောက်"],
   time:["Time","အချိန်"],travel:["Travel","ခရီးသွား"],nature:["Nature","သဘာဝ"],learning:["Learning","ပညာရေး"],numbers:["Numbers","ကိန်းဂဏန်း"],other:["Other","အခြား"],
@@ -54,7 +55,7 @@ const copy={...accountCopy,...dashboardCopy,...certificateCopy,
   loud:["Sound is distorted. Move slightly farther away and retake.","အသံကွဲနေပါတယ်။ မိုက်နဲ့ နည်းနည်းခွာပြီး ပြန်ဖတ်ပါ။"],
   format:["This recording format is unsupported. Try a different microphone.","ဒီအသံပုံစံကို မသုံးနိုင်ပါ။ တခြားမိုက်နဲ့ စမ်းပါ။"],
   cookies:["Allow site cookies before submitting.","အသံမပို့ခင် ဒီဆိုက်အတွက် cookie ခွင့်ပြုပါ။"],
-  full:["This word has enough takes. Please try the next one.","ဒီစကားလုံးအတွက် အသံပြည့်သွားပါပြီ။ နောက်တစ်ခု ဖတ်ပေးပါ။"],
+  full:["This sentence has enough takes. Please try the next one.","ဒီစာကြောင်းအတွက် အသံပြည့်သွားပါပြီ။ နောက်တစ်ကြောင်း ဖတ်ပေးပါ။"],
   duplicate:["Already received. Pick another prompt.","ဒီအသံ လက်ခံပြီးပါပြီ။ နောက်တစ်ကြောင်း ရွေးပါ။"],
   rate:["Too many requests. Wait a moment before trying again.","ခဏစောင့်ပြီး ပြန်စမ်းပါ။"],
   invalid_code:["Invalid recovery code.","ကုဒ်မမှန်ပါ။"],changed:["The prompt has changed. Please refresh.","စာကြောင်း ပြောင်းသွားပါတယ်။ ပြန်ဖွင့်ပါ။"],
@@ -68,7 +69,15 @@ const t=k=>copy[k]?.[lang]||k;
 let info={items:[],mine:[],contact:""},active=null,topic="all",phase="idle",recorder=null,clip=null,clipURL="",page="dashboard",consent=null,heard=false,skipSet=new Set(),busy=false;
 const done=x=>x.status==="both"||x.status==="stt";
 const errorText=e=>copy[e.message]?t(e.message):t("network");
-const own=p=>info.mine.find(m=>m.prompt===p.id);
+// Both a refresh and a submission replace the array. Index readings by ID,
+// so a repeated focus word never hides an unread sentence.
+let readings,byPrompt;
+function own(p){
+  if(readings!==info.mine){
+    readings=info.mine;byPrompt=new Map(readings.map(m=>[m.prompt,m]))
+  }
+  return byPrompt.get(p.id)
+}
 const available=p=>p.approved+p.waiting<p.goal&&(!own(p)||own(p).status==="retry");
 const topics=()=>["all",...new Set(info.items.map(x=>x.topic))];
 const activePage=()=>["record","words","mine"].includes(location.hash.slice(1))?location.hash.slice(1):"dashboard";
@@ -110,7 +119,7 @@ function drawRecord(){
   else $("phrase").textContent=t("complete");
   const total=info.items.reduce((s,p)=>s+p.goal,0), confirmed=info.items.reduce((s,p)=>s+Math.min(p.approved,p.goal),0);
   const count=info.items.length;
-  $("goalCopy").textContent=lang?count+" လုံးအတွက် အတည်ပြုပြီးတဲ့ ဖတ်သံများ":"Approved readings across "+count+" focus words";
+  $("goalCopy").textContent=lang?"စာကြောင်း "+count+" ကြောင်းအတွက် အတည်ပြုပြီးတဲ့ ဖတ်သံများ":"Approved readings across "+count+" sentences";
   $("communityNumber").textContent=fmt(confirmed)+" / "+fmt(total);
   $("communityPercent").textContent=total?Math.floor(100*confirmed/total)+"%":"—";
   $("progress").max=total||1;$("progress").value=confirmed;
@@ -135,11 +144,11 @@ function controls(next){
   $("skip").disabled=locked||!active
 }
 function showWords(){
-  $("breakdown").replaceChildren(counter(info.items.length,t("words")),counter(info.items.filter(available).length,t("need")),counter(info.items.filter(p=>p.approved>=p.goal).length,t("filled")));
+  $("breakdown").replaceChildren(counter(info.items.length,t("sentences")),counter(info.items.filter(available).length,t("need")),counter(info.items.filter(p=>p.approved>=p.goal).length,t("filled")));
   const q=$("query").value.toLowerCase().trim(),cat=$("category").value,availableFilter=$("available").value;
   const rows=info.items.filter(p=>(cat==="all"||p.topic===cat)&&p.text.toLowerCase().includes(q)&&
     (availableFilter==="filter"||(availableFilter==="need"&&available(p))||(availableFilter==="filled"&&p.approved>=p.goal)));
-  const cards=rows.map(p=>{
+  const cards=pageRows("catalog",rows,JSON.stringify([q,cat,availableFilter]),showWords,lang).map(p=>{
     const card=el("article",null,"word"),hd=el("div",null,"spread"),bottom=el("div",null,"spread");
     hd.append(el("strong",p.word),el("span",t(p.topic),"muted"));
     const sentence=el("p",p.text);sentence.lang="ctd";
@@ -159,7 +168,8 @@ function showProfile(){
   topicsSelect($("statusFilter"),["allStatuses","accepted","waiting","retry"]);
   const filter=$("statusFilter").value;
   $("profile").replaceChildren(counter(count,t("submitted")),counter(info.mine.filter(m=>m.status==="waiting").length,t("waiting")),counter(info.mine.filter(done).length,t("accepted")));
-  const rows=info.mine.filter(m=>filter==="allStatuses"||reviewStatus(m)===filter).map(item=>{
+  const matches=info.mine.filter(m=>filter==="allStatuses"||reviewStatus(m)===filter);
+  const rows=pageRows("history",matches,filter,showProfile,lang).map(item=>{
     const row=el("div",null,"listrow"),desc=el("div");
     desc.append(el("h3",item.text),el("p",[t(done(item)?"accepted":item.status),item.reason?t(item.reason):item.seconds.toFixed(1)+" s",new Date(item.created*1000).toLocaleDateString()].join(" · ")));
     row.append(desc);

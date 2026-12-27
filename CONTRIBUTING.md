@@ -48,9 +48,9 @@ greetings,dam,Na dam hiam?,5
 ```
 
 - Topics are `greetings`, `home`, `food`, `time`, `travel`, `nature`, `learning`, `numbers` and `other`.
-- One active target word per row. It must appear as a complete word in the sentence. Use a short natural sentence, at most 18 words and 125 characters. Spell out numbers. Avoid personal details, songs, copied books and unlicensed translations.
-- Each target has its own goal from 1 to 500 profiles. Choose useful everyday words, questions, various syllable endings, vowel patterns, natural contrasts and speaker-selected spelling. Record spelling conventions and where the prompts originated. Avoid claiming phonetic coverage from a word count alone.
-- Only submit original text you can distribute under CC BY 4.0. Quote CSV fields that contain commas. A batch has at most 400 rows and the pilot supports 2,000 active words.
+- Choose one focus word per sentence. It must appear as a complete word. You can reuse it in another sentence. Active sentences must be distinct, even after ignoring capitalization, extra spaces and sentence punctuation. Use a short natural sentence, at most 18 words and 125 characters. Spell out numbers. Avoid personal details, songs, copied books and unlicensed translations.
+- Each sentence has its own goal from 1 to 500 profiles. Choose useful everyday words, questions, various syllable endings, vowel patterns, natural contrasts and speaker-selected spelling. Record spelling conventions and where the prompts originated. Avoid claiming phonetic coverage from a word count alone.
+- Only submit original text you can distribute under CC BY 4.0. Quote CSV fields that contain commas. Import up to 400 rows per batch and keep at most 10,000 active sentences. Check each batch with a native speaker first. Drafts become available for recording immediately. Keep previously recorded prompts active to retain their eligible clips in exports.
 - Editing `prompts.csv` changes the first seed for **new databases**. On an existing installation, use the single or bulk controls in **Word plan**. A batch is accepted as a whole or rejected. The coverage CSV includes extra reporting columns and is not an import file.
 
 ## Correct a word or sentence
@@ -59,7 +59,7 @@ Sign in at `/team` as an owner, admin or word editor. In **Word plan**, find the
 
 - Changing only the focus word keeps the sentence, recordings and approvals together.
 - Changing the sentence creates a new draft with the same topic, goal and active or paused state. It starts at zero recordings. When there are approved or pending clips, check the counts and confirm before saving. The first approved reading verifies the new sentence.
-- Find the original under **Paused**. Its recordings retain the original text and stay out of future exports while paused. If a recording arrives or someone updates the row while you edit, close the editor, refresh and check the latest counts before trying again.
+- Only one version of a revised prompt may be active at a time. Find the original under **Paused**. Its recordings retain the original text and stay out of future exports while paused. If a recording arrives or someone updates the row while you edit, close the editor, refresh and check the latest counts before trying again.
 
 ## Review clips
 

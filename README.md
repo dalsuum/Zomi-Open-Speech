@@ -19,7 +19,9 @@
 - **[Log Management](DEPLOY.md#manage-activity-logs)** lets the owner preview older team events, export a private CSV and clean up by date or age. Automatic cleanup keeps six calendar months by default. Choose a custom number of days or months, or turn it off. Cleanup history stays available.
 - **Hosts** run the recorder on a single HTTPS domain. Share the root URL with volunteers, never a staff key. This repository contains source code and draft prompts. Existing operators should follow the [account upgrade steps](DEPLOY.md#upgrade-an-existing-collection).
 
-The initial plan has **80 draft target words in 8 themes**, each in context. The starting goal of 5 different profiles per word is 400 accepted readings. This is a collection pilot, not a trained voice model or an exhaustive phonetic inventory. The queue prioritizes words with fewer contributions relative to their goal. Pending clips reserve room. Only human approvals advance the goal.
+The initial plan has **80 draft sentences in 8 themes**. Each sentence has a focus word. The starting goal of 5 different profiles per sentence is 400 accepted readings. The queue prioritizes sentences with fewer contributions relative to their goal. Pending clips reserve room. Only human approvals advance the goal.
+
+To grow an existing collection, keep the original prompts active and add reviewed sentences in **Word plan**. A focus word can occur in several different sentences. Each sentence has its own progress. Import up to 400 rows per CSV, with up to 10,000 active sentences in total. Lists show 50 rows per page and search covers all pages. Upgrading preserves your collection. It does not import additional prompts.
 
 ## Run a local demo
 

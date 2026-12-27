@@ -72,7 +72,9 @@
 <a class="link" href="/api/team/plan.csv" download>Download coverage CSV ↓</a></div>
 <p class="explanation">Check the wording with a Tedim speaker. The first approved reading verifies the sentence. <span class="manager">Choose <b>Edit</b> to correct a word or sentence. Earlier sentences stay under <b>Paused</b> with their original recordings.</span></p>
 <details class="block manager"><summary>Add original prompts (bulk CSV)</summary>
-<p>Use the header <code>topic,word,text,goal</code>. Each sentence needs one unique focus word. Set a goal of 1–500 different speakers per word.</p>
+<p>Use the header <code>topic,word,text,goal</code>. Each sentence must be different. You can reuse a focus word in another sentence. Set a goal of 1–500 speakers per sentence.</p>
+<p>Import up to 400 rows at a time. Check the wording first. Imported drafts are immediately available to record.</p>
+<p id="planCount" class="muted"></p>
 <p id="csvTopics"></p>
 <input type="file" id="csvFile" accept=".csv,text/csv"><textarea id="csv" spellcheck="false" aria-label="Import CSV" placeholder="topic,word,text,goal"></textarea>
 <label class="checkline"><input type="checkbox" id="rights">I have checked these sentences and can share them for training and public release under CC BY 4.0.</label>

@@ -6,6 +6,8 @@ import unicodedata
 
 TOPICS = ("greetings", "home", "food", "time", "travel", "nature", "learning", "numbers", "other")
 FIELDS = ["topic", "word", "text", "goal"]
+MAX_ACTIVE = 10_000
+MAX_BATCH = 400
 
 
 def clean(value):
@@ -40,23 +42,28 @@ def prompt_row(topic, word, text, goal):
     return topic, word, text, goal
 
 
+def script_key(text):
+    """Keep word boundaries and spelling, ignoring case and sentence punctuation."""
+    return " ".join(re.findall(r"[^ .,\u201c\u201d!?]+", clean(text).casefold().replace("’", "'")))
+
+
 def parse_csv(content: str):
     reader = csv.DictReader(io.StringIO(content.lstrip("\ufeff")), strict=True)
     if reader.fieldnames != FIELDS:
         raise ValueError("Required CSV header: topic,word,text,goal")
-    result, words, scripts = [], set(), set()
+    result, scripts = [], set()
     for line, row in enumerate(reader, start=2):
         try:
             if None in row:
                 raise ValueError()
             topic, word, text, goal = prompt_row(row["topic"], row["word"], row["text"], int(clean(row["goal"])))
-            if word in words or text.lower() in scripts:
-                raise ValueError()
-            words.add(word)
-            scripts.add(text.lower())
+            key = script_key(text)
+            if key in scripts:
+                raise ValueError("Repeated sentence")
+            scripts.add(key)
             result.append((topic, word, text, goal))
         except (TypeError, ValueError, KeyError) as e:
-            raise ValueError(f"Row {line}: check topic, unique focus word, short sentence containing that word and goal (1–500).") from e
-    if not 1 <= len(result) <= 400:
-        raise ValueError("Supply 1–400 prompts in a batch.")
+            raise ValueError(f"Row {line}: check topic, focus word, unique sentence containing that word and goal (1–500).") from e
+    if not 1 <= len(result) <= MAX_BATCH:
+        raise ValueError(f"Supply 1–{MAX_BATCH} prompts in a batch.")
     return result

@@ -4,6 +4,10 @@ This is an independently hosted speech collection service. A small pilot can sta
 
 ## Upgrade an existing collection
 
+The expanded word plan uses the same upgrade command below. On first start the database removes the unique index on active focus words. Existing prompt IDs, texts, clips, approvals and issued certificates are preserved. Do not rerun setup or reimport the starter list. A new sentence can reuse a focus word. After using that feature, older releases may fail to start against the updated database.
+
+Import reviewed text in batches of up to 400 rows. Drafts are immediately available to speakers. Keep earlier sentences active to include their eligible recordings in exports. The limit of 10,000 active prompts does not increase your audio quota. Check available space for recordings, backups and exports as the collection grows.
+
 **Automatic team log cleanup starts with a six-month retention period.** On the first upgrade with this feature, the app schedules its first check at 03:00 UTC at least 24 hours after migration. If you need to keep older activity, sign in as owner and [change the period or choose Keep forever (off)](#manage-activity-logs) before that check. Later upgrades preserve your settings and schedule.
 
 Use the original checkout, Linux account and running Compose project. Keep `.env`. No extra environment variables, database service or mail server are needed. Use a private interactive terminal for the first upgrade, which prints a short-lived owner setup code. Before switching, tell prior volunteers to keep their old browser cookies or save their private profile code. Ask people to finish any pending recordings and close the old page. The update restarts the app.
