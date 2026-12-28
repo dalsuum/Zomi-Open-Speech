@@ -223,6 +223,11 @@ def page(req: Request):
     return FileResponse(SITE/("index.html" if signed_in else "login.html"))
 
 
+@app.get("/voice-studio")
+def voice_studio():
+    return FileResponse(SITE/"voice-studio.html")
+
+
 @app.get("/team")
 def team_page():
     return FileResponse(SITE/"team.html")
