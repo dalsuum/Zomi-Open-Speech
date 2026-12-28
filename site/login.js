@@ -1,7 +1,5 @@
 "use strict";
 const copy={...accountCopy,
- dashboard:["Dashboard","မှတ်တမ်း"],record:["Record","အသံသွင်း"],
- words:["Word list","စကားလုံးများ"],mine:["My voice","ကိုယ့်အသံ"],
  yourVoice:["Your voice.","သင့်အသံ။"],ourLanguage:["Our language.","တို့ဘာသာစကား။"],
  intro:["Read short Tedim sentences to help build an open speech dataset for the Zomi community.","ဇိုမီးလူထုအတွက် အများသုံးအသံဒေတာ စုဆောင်းရာမှာ တီတိန်စာကြောင်းတိုလေးတွေ ဖတ်ပေးပါ။"],
  how:["How it works","အသုံးပြုနည်း"],privacy:["Privacy","ကိုယ်ရေးအချက်အလက်"],team:["Review team","စိစစ်သူများ"],

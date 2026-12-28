@@ -17,6 +17,8 @@ class StudioNavigation(unittest.TestCase):
             self.assertEqual(html.count('href="#voice-studio"'), 1)
             self.assertNotIn('target="_blank"', html.split('class="voiceStudioLink"')[1].split(">")[0])
             self.assertIn('id="voice-studio"', html)
+            for item in ("dashboard", "record", "words", "mine"):
+                self.assertEqual(f'data-nav="{item}"' in html, page == "index.html")
         r = self.client.get("/voice-studio", follow_redirects=False)
         self.assertEqual(r.headers["location"], "/#voice-studio")
         for extension in ("webp", "css", "html", "js"):

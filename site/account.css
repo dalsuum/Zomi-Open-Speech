@@ -101,7 +101,8 @@
 /* Keep the studio accessible before sign-in and during a recording session. */
 .voiceStudioLink{white-space:nowrap}
 .welcome .voiceStudioLink{color:var(--accent)}
-.welcome [data-nav]:not(.voiceStudioLink){display:none}
+.studio:has(#voice-studio:target) [data-nav]:not(.voiceStudioLink){display:none}
+.workspace .top nav:has(.voiceStudioLink[aria-current]) .voiceStudioLink{flex:none}
 #studioHome{min-width:48px;white-space:nowrap;font-size:14px}
 @media(max-width:480px){
  .workspace #studioHome{min-width:0;font-size:12px}

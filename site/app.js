@@ -193,7 +193,11 @@ function render(){
   $$("#language span")[0].textContent=lang?"English":"မြန်မာ";
   $("query").placeholder=t("search");
   topicsSelect($("category"),topics());topicsSelect($("available"),["filter","need","filled"]);
-  $$("[data-nav]").forEach(x=>{if(x.dataset.nav===page)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current")});
+  $$("[data-nav]").forEach(x=>{
+    x.hidden=page==="voice-studio" && x.dataset.nav!=="voice-studio";
+    if(x.dataset.nav===page)x.setAttribute("aria-current","page");
+    else x.removeAttribute("aria-current")
+  });
   $$(".view").forEach(x=>x.hidden=x.id!==page);
   if(!info.profile)return;
   $("account").disabled=phase!=="idle";
