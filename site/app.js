@@ -80,7 +80,7 @@ function own(p){
 }
 const available=p=>p.approved+p.waiting<p.goal&&(!own(p)||own(p).status==="retry");
 const topics=()=>["all",...new Set(info.items.map(x=>x.topic))];
-const activePage=()=>["record","words","mine"].includes(location.hash.slice(1))?location.hash.slice(1):"dashboard";
+const activePage=()=>["record","words","mine","voice-studio"].includes(location.hash.slice(1))?location.hash.slice(1):"dashboard";
 const fmt=n=>n.toLocaleString("en");
 const topicsSelect=(sel,keys)=>{const old=sel.value;sel.replaceChildren(...keys.map(k=>new Option(t(k),k)));if(keys.includes(old))sel.value=old};
 function wordText(node,item){
@@ -199,7 +199,7 @@ function render(){
   $("account").disabled=phase!=="idle";
   $("account").setAttribute("aria-label",t("settings")+" · "+info.profile.name);
   $("initials").textContent=info.profile.name.split(" ").slice(0,2).map(n=>Array.from(n)[0]).join("").toUpperCase();
-  document.title=t(page)+" · Zomi Open Speech";
+  document.title=(page==="voice-studio"?"Voice Studio":t(page))+" · Zomi Open Speech";
   drawCertificate();
   if(page==="record")drawRecord();else if(page==="words")showWords();else if(page==="mine")showProfile();else drawDashboard()
 }

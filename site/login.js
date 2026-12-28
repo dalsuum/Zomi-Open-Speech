@@ -50,6 +50,18 @@ function render(){
  $("continueLabel").textContent=t(login?"signin":recover?"reset":"register");showPassword(false)
 }
 function change(){
+ const studio=location.hash==="#voice-studio";
+ document.querySelector(".gateway").hidden=studio;
+ $("voice-studio").hidden=!studio;
+ $("studioHome").hidden=!studio;
+ const link=document.querySelector(".voiceStudioLink");
+ if(studio){
+   document.title="Voice Studio · Zomi Open Speech";
+   link.setAttribute("aria-current","page");
+   window.scrollTo(0,0);return
+ }
+ link.removeAttribute("aria-current");
+
  if(completed||busy)return;
  mode=location.hash==="#register"?"register":location.hash==="#recover"?"recover":"login";
  $("authForm").reset();$("oldCode").disabled=false;notify();render();

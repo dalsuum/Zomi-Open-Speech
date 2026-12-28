@@ -22,6 +22,24 @@ services:
       retries: 5
       start_period: 15s
     networks: [backend]
+  speech:
+    build: ./speech
+    restart: unless-stopped
+    init: true
+    mem_limit: 6g
+    cpus: 2.0
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/healthz',timeout=4).read()"]
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 10s
+    volumes:
+      - models:/cache
+    networks: [backend, model_downloads]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
   proxy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -42,7 +60,9 @@ networks:
   backend:
     internal: true
   outside: {}
+  model_downloads: {}
 volumes:
   speech: {}
+  models: {}
   certs: {}
   config: {}

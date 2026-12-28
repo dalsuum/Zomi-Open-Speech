@@ -219,13 +219,69 @@ async def boundary(req: Request, call_next):
 def page(req: Request):
     with db() as c:
         signed_in = accounts.current(c, token(req), required=False)
-    req.state.can_record = bool(signed_in)
+    req.state.can_record = True  # Voice Studio also supports visitor dictation.
     return FileResponse(SITE/("index.html" if signed_in else "login.html"))
 
 
 @app.get("/voice-studio")
 def voice_studio():
-    return FileResponse(SITE/"voice-studio.html")
+    return Response(status_code=303, headers={"Location": "/#voice-studio"})
+
+
+# Only forward fixed paths and payloads, never cookies or volunteer credentials.
+SPEECH = os.getenv("STUDIO_INTERNAL_URL", "http://speech:8100").rstrip("/")
+studio_slots = asyncio.Semaphore(3)
+
+
+async def studio_request(req, path, data=None, media=None):
+    import httpx
+    if not allow(req, "studio", 100):
+        raise HTTPException(429, "Too many requests. Please wait a minute.")
+    if studio_slots.locked():
+        raise HTTPException(503, "Studio is busy. Try again shortly.")
+    async with studio_slots:
+        try:
+            async with httpx.AsyncClient(timeout=600, trust_env=False) as client:
+                if data is None:
+                    result = await client.get(SPEECH + path)
+                else:
+                    result = await client.post(SPEECH + path, content=data,
+                                               headers={"Content-Type": media})
+        except httpx.HTTPError:
+            raise HTTPException(503, "Speech service unavailable. Retry shortly.")
+    if result.status_code == 400:
+        raise HTTPException(400, "Check your text or audio and try again.")
+    if result.status_code != 200:
+        raise HTTPException(503, "Unable to process this request. Check the speech service.")
+    return Response(result.content, media_type=result.headers["content-type"])
+
+
+@app.post("/api/studio/{action}")
+async def studio_action(action: str, req: Request):
+    limits = {"preview": 400000, "speak": 2048, "listen": 832000}
+    if action not in limits:
+        raise HTTPException(404)
+    media = "application/octet-stream" if action == "listen" else "application/json"
+    if req.headers.get("content-type", "").split(";")[0] != media:
+        raise HTTPException(415)
+    data = bytearray()
+    async for part in req.stream():
+        if len(data) + len(part) > limits[action]:
+            raise HTTPException(413)
+        data.extend(part)
+    return await studio_request(req, "/" + action, bytes(data), media)
+
+
+@app.get("/api/studio/samples")
+async def studio_list(req: Request):
+    return await studio_request(req, "/samples")
+
+
+@app.get("/api/studio/samples/{index}")
+async def studio_clip(req: Request, index: int):
+    if not 0 <= index < 100:
+        raise HTTPException(404)
+    return await studio_request(req, f"/samples/{index}")
 
 
 @app.get("/team")

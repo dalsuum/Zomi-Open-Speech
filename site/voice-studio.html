@@ -1,39 +1,137 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Voice Studio · Zomi Open Speech</title>
-<link rel="icon" href="/static/mark.svg">
-<link rel="stylesheet" href="/static/base.css">
-<link rel="stylesheet" href="/static/voice-studio.css">
-</head>
-<body>
-<header><div class="top wrap">
-<a href="/" class="brand"><img src="/static/mark.svg" alt="" width="40" height="40">Zomi Open Speech</a>
-<nav><a href="/">Home</a><a href="/voice-studio" aria-current="page">Voice Studio</a></nav>
-</div></header>
+<link rel="stylesheet" href="/static/voice-studio.css" />
+<header>
+  <div class="wrap bar">
+    <div class="brand">
+      <svg
+        width="40"
+        height="40"
+        viewBox="0 0 28 28"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.8"
+        stroke-linecap="round"
+      >
+        <path d="M3 12v4m5-9v14m6-18v22m6-17v12m5-8v4" /></svg
+      >Zomi Voice Studio
+    </div>
+    <nav>
+      <button class="on" data-tab="tts">Text to Speech</button
+      ><button data-tab="stt">Speech to Text</button
+      ><button data-tab="library">Recordings</button>
+    </nav>
+  </div>
+</header>
+<small class="notice"
+  >Text and audio are processed on this server and are not added to the
+  volunteer dataset. Meta MMS · Noncommercial use.</small
+>
 <main class="wrap">
-<section class="feature">
-<div>
-<p class="eyebrow">Windows 11 · Desktop app</p>
-<h1>Zomi Voice Studio</h1>
-<p>Listen to Tedim stories, turn speech into editable text and explore community recordings. The app runs on your computer.</p>
-<div class="buttons">
-<a class="primary" href="https://github.com/dalsuum/Zomi-Voice-Studio/archive/refs/heads/main.zip">Download ZIP ↓</a>
-<a class="line" href="https://github.com/dalsuum/Zomi-Voice-Studio">View on GitHub ↗</a>
-</div>
-</div>
-<img src="/static/voice-studio.webp" alt="Listening to a Tedim greeting in the hills">
-</section>
-<section class="steps">
-<h2>Get started on Windows</h2>
-<ol>
-<li>Install <a href="https://www.python.org/downloads/windows/">64-bit Python 3.12</a> and extract the ZIP.</li>
-<li>Double-click <strong>Start.cmd</strong> in the extracted folder. Keep the terminal open while you use the studio.</li>
-<li>In the browser window that opens, choose <strong>Text to Speech</strong> to read a passage or <strong>Speech to Text</strong> to record or upload Tedim audio.</li>
-</ol>
-<p>First use downloads about 145 MB per reading voice and 3.9 GB for optional transcription. Speech processing stays on your computer. The Meta MMS models are for noncommercial use. Community recordings are separate from the AI voices.</p>
-</section>
+  <article>
+    <section id="tts">
+      <div class="kicker">01 &nbsp; / &nbsp; VOICE READER</div>
+      <h1>Text to speech</h1>
+      <p>Write in Tedim or mix in Burmese. Listen as each phrase is ready.</p>
+      <div class="box">
+        <textarea
+          id="text"
+          maxlength="50000"
+          aria-label="Text to read"
+          placeholder="Type or paste your story here…"
+        ></textarea>
+        <div class="row tools">
+          <button id="example">＋ Try an example</button
+          ><button id="preview">Preview phrases</button
+          ><span id="count">0 characters</span>
+        </div>
+      </div>
+      <pre hidden id="phrases"></pre>
+      <label class="row speed"
+        >Speaking speed
+        <input
+          type="range"
+          id="speed"
+          min=".75"
+          max="1.25"
+          step=".05"
+          value="1"
+        /><output id="value">1.00×</output></label
+      >
+      <div class="row">
+        <button class="primary" id="read">▷ &nbsp; Read aloud</button
+        ><button class="outline" id="stop" disabled>■ &nbsp; Stop</button>
+      </div>
+      <div class="player">
+        <div class="row">
+          <button aria-label="Pause or replay" id="pause" disabled>▷</button
+          ><canvas width="800" height="84" id="wave"></canvas
+          ><span id="time">0:00</span
+          ><a class="button" id="save" download="Zomi-reading.wav" hidden
+            >↓ WAV</a
+          >
+        </div>
+      </div>
+      <small class="note" id="status" role="status"
+        >Meta MMS · Tedim voice with automatic Burmese switching</small
+      >
+    </section>
+    <section id="stt" hidden>
+      <div class="kicker">02 &nbsp; / &nbsp; TEDIM DICTATION</div>
+      <h1>Speech to text</h1>
+      <p>
+        Record Tedim or choose an audio file. Only press Transcribe if you have
+        permission to process the recording.
+      </p>
+      <div class="row upload">
+        <button class="outline" id="mic">● Record</button
+        ><input
+          type="file"
+          id="file"
+          accept="audio/*"
+          aria-label="Upload audio"
+        />
+      </div>
+      <audio id="listen" controls hidden></audio>
+      <div class="row actions">
+        <button class="primary" id="transcribe" disabled>Transcribe</button
+        ><button class="outline" id="cancel" disabled>Cancel</button>
+      </div>
+      <p id="message" class="note" role="status">
+        Up to 10 minutes per clip. First use may take several minutes.
+      </p>
+      <div class="box">
+        <textarea
+          id="transcript"
+          aria-label="Editable transcript"
+          placeholder="Your editable transcript will appear here…"
+        ></textarea>
+      </div>
+      <div class="row actions">
+        <button class="soft" id="send">Open in reader →</button
+        ><button id="export">↓ Save TXT</button>
+      </div>
+    </section>
+    <section id="library" hidden>
+      <div class="kicker">03 &nbsp; / &nbsp; COMMUNITY ARCHIVE</div>
+      <h1>Recordings</h1>
+      <p>
+        Explore the original volunteer recordings from Zomi Open Speech. The AI
+        voices are separate.
+      </p>
+      <input
+        type="search"
+        id="search"
+        placeholder="Search transcripts…"
+        aria-label="Search transcripts"
+      /><audio id="clip" controls></audio
+      ><small id="info" role="status"></small>
+      <div id="results"></div>
+    </section>
+  </article>
+  <aside>
+    <img
+      src="/static/voice-studio.webp"
+      alt="A woman listening to a Tedim greeting in the hills"
+    />
+    <div><strong>Na dam maw?</strong><span>How are you?</span></div>
+  </aside>
 </main>
-</body></html>

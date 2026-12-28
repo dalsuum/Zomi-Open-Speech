@@ -19,7 +19,7 @@ if [[ ! "$domain" =~ ^[a-zA-Z0-9.-]+$ ]]; then
     exit 1
 fi
 # Build first while the old application is still running.
-compose build app
+compose build app speech
 directory="$HOME/zomi-private-backups"
 mkdir -p "$directory"
 partial="$(mktemp "$directory/speech-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")"
@@ -50,7 +50,12 @@ if [[ "$status" != 401 ]]; then
     echo "Expected 401 for signed-out access, received $status. Check the running app." >&2
     exit 1
 fi
-echo "Volunteer sign-in is required at https://$domain/"
+echo "Volunteer sign-in is required for contributions at https://$domain/"
+curl --fail --silent --show-error --max-time 15 \
+    -H "Origin: https://$domain" -H "X-Zomi: 1" -H "Content-Type: application/json" \
+    --data '{"text":"Na dam maw?"}' "https://$domain/api/studio/preview" \
+    | python3 -c 'import json,sys; assert json.load(sys.stdin)[0][:2] == ["ctd","na dam maw"]'
+echo "Voice Studio connected at https://$domain/#voice-studio"
 # Display a setup code only during an interactive upgrade, never in a pipeline.
 if [[ -t 0 && -t 1 ]]; then
     compose exec app python -m staff setup-code

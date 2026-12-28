@@ -1,6 +1,14 @@
 # Deploy on one cloud VM
 
-This is an independently hosted speech collection service. A small pilot can start on a Linux VM with 2 CPU cores, 2–4 GB RAM and 25 GB or more of persistent disk. Those are planning estimates, not tested capacity. No GPU or external AI service is required. Do not place this application on a static-only host.
+This is an independently hosted speech collection service. For the recorder plus Voice Studio, plan for at least 8 GB RAM, 2 CPU cores and 15 GB free disk in addition to existing data and backups. Those are planning estimates, not tested capacity. No GPU or external AI service is required. Do not place this application on a static-only host.
+
+## Voice Studio
+
+The main page at /#voice-studio offers speech synthesis, Tedim dictation and public recording playback to guests and signed-in volunteers. The same-origin microphone policy lets the browser request access when a visitor clicks Record. Studio inputs are processed on the VM in memory and are not written to the volunteer collection. The server does not send user inputs to Hugging Face.
+
+The upgrade script builds both app and speech. Docker Compose gives the internal speech worker up to 6 GiB RAM and two CPUs. It has no public port or access to the volunteer volume. Allow outbound HTTPS for model and public dataset downloads. The models volume caches weights. First use can take minutes. Use the standard upgrade command below, then try a short phrase and a recording in the studio. Check worker errors with `sudo docker compose logs --tail 50 speech`. For development outside Docker set STUDIO_INTERNAL_URL on the recorder to http://127.0.0.1:8100 and run the worker separately from speech/ with the CPU PyTorch 2.8.0 build, its requirements and `python -m uvicorn worker:app --port 8100`.
+
+Meta MMS weights are licensed for noncommercial use under CC BY-NC 4.0. See [Tedim](https://huggingface.co/facebook/mms-tts-ctd), [Burmese](https://huggingface.co/facebook/mms-tts-mya) and [recognition](https://huggingface.co/facebook/mms-1b-all). [Community examples](https://huggingface.co/datasets/dalsuum/zomi-open-speech) are CC BY 4.0.
 
 ## Upgrade an existing collection
 

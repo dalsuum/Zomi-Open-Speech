@@ -461,7 +461,7 @@ class App(unittest.TestCase):
     def test_authentication_gate(self):
         visitor=self.client(False)
         self.assertIn('id="authForm"',visitor.get("/").text)
-        self.assertIn("microphone=()",visitor.get("/").headers["permissions-policy"])
+        self.assertIn("microphone=(self)",visitor.get("/").headers["permissions-policy"])
         self.assertNotIn('id="capture"',visitor.get("/").text)
         self.assertIn('id="dashboard"',self.a.get("/").text)
         self.assertEqual(visitor.get("/static/index.html",follow_redirects=False).status_code,303)

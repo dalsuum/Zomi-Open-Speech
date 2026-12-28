@@ -5,11 +5,12 @@
 <title>Volunteer sign in · Zomi Open Speech</title>
 <link rel="icon" href="/static/mark.svg"><link rel="stylesheet" href="/static/base.css"><link rel="stylesheet" href="/static/account.css">
 <script defer src="/static/common.js"></script><script defer src="/static/account.js"></script><script defer src="/static/login.js"></script>
+<script defer src="/static/voice-studio.js"></script>
 </head>
 <body class="welcome">
 <header><div class="top wrap">
 <a href="/" class="brand"><img src="/static/mark.svg" alt="" width="40" height="40">Zomi Open Speech</a>
-<nav aria-label="Voice tools"><a class="voiceStudioLink" href="/voice-studio" target="_blank" rel="noopener" lang="en"><i data-icon="play"></i><span>Voice Studio</span></a></nav>
+<nav aria-label="Voice tools"><a href="#login" id="studioHome" hidden>Sign in</a><a class="voiceStudioLink" href="#voice-studio" data-nav="voice-studio" lang="en"><i data-icon="play"></i><span>Voice Studio</span></a></nav>
 <div class="extras"><button class="link" id="help"><i data-icon="help"></i><span data-t="how"></span></button>
 <button class="line small" id="language"><i data-icon="globe"></i><span lang="my">မြန်မာ</span></button></div>
 </div></header>
@@ -56,6 +57,7 @@
 <div id="saved" hidden></div>
 </div></section>
 </main>
+<section id="voice-studio" class="wrap" lang="en" hidden></section>
 <footer class="wrap spread"><span>© Zomi Open Speech</span>
 <div><button class="link" id="privacy" data-t="privacy"></button><a class="link" href="/team" data-t="team"></a></div></footer>
 <dialog id="modal"><div class="spread"><h2 id="dialogTitle"></h2><button id="close" class="iconbtn" aria-label="Close"><i data-icon="close"></i></button></div><div id="dialogBody"></div></dialog>

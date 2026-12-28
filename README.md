@@ -1,5 +1,7 @@
 # Zomi Open Speech
 
+**[Voice Studio](https://voice.suum.info/#voice-studio)** runs in the same page as the volunteer dashboard. Choose Text to Speech for Tedim and Burmese playback, Speech to Text for editable Tedim transcripts, or Recordings for published samples. Studio audio is processed by the speech worker and is separate from volunteer submissions. See [deployment and resource requirements](DEPLOY.md#voice-studio).
+
 **A community voice collection for Tedim Chin (Tiddim, Zomi · `ctd`).** Create a volunteer account on your phone or computer. Sign in to record, listen before sending and track your contributions across devices. No installation or email address is needed.
 
 တီတိန် ဇိုမီးစကားသံ မှတ်တမ်းတင်ဖို့ စေတနာ့ဝန်ထမ်းအဖြစ် ပါဝင်နိုင်ပါတယ်။ နာမည်နဲ့ အကောင့်ဖွင့်ပြီး ဝင်ပါ။ ဖုန်းပေါ်ကနေ အသံသွင်းပြီး ကိုယ့်မှတ်တမ်းကို ပြန်ကြည့်နိုင်ပါတယ်။
