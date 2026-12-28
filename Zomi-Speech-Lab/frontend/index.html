@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zomi Speech Lab</title><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head>
+<body><header><div><strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M3 13v6m6-11v16m7-21v26m7-20v14m6-11v8"/></svg>Zomi Speech Lab</strong><span>TEDIM · CTD</span><button id="lock" hidden>Lock</button></div></header>
+<main>
+<form id="login" class="panel"><small>PRIVATE WORKSPACE</small><h1>Open your speech lab</h1>
+<label>Lab access key<input type="password" required autocomplete="current-password" id="key"></label><button class="primary">Unlock workspace</button></form>
+<section id="lab" hidden>
+<div class="line"><h1>Dataset overview</h1><button class="primary" id="add">＋ Import media</button></div>
+<div id="stats"></div>
+<div class="line"><h2>Media library</h2><button id="export">Export dataset ↓</button></div>
+<div id="library" class="panel"></div>
+<section id="work" hidden><div class="line"><h2 id="heading"></h2><select aria-label="Filter clips" id="filter"><option value="true">Pending review</option><option value="false">All clips</option></select></div>
+<div class="panel" id="clips"></div><div class="line"><button id="first">First page</button><button id="next">Next page →</button></div></section>
+</section>
+<dialog id="importer"><form id="upload">
+<div class="line"><h2>Import media</h2><button type="button" class="close">Close</button></div>
+<label>Audio or video · up to 4 GiB<input required type="file" name="media" accept=".wav,.mp3,.ogg,.flac,.m4a,.mp4,.webm,.mov,.mkv"></label>
+<label>Captions or transcript · optional<input type="file" name="subtitles" accept=".srt,.vtt,.txt"></label>
+<p>Timed cues set clip boundaries. Plain text assigns one line per detected clip. Verify every match.</p>
+<label>Title<input required name="title" placeholder="Sunday sermon"></label>
+<label>Source URL or local reference<input required name="origin"></label>
+<label>Main speaker ID<input required name="speaker" pattern="[A-Za-z0-9_\-]{1,64}" placeholder="speaker_01"></label>
+<label>Permission record or reference<input required name="rights"></label>
+<label><input type="checkbox" required name="allowed"> I have permission to process this recording and train STT.</label>
+<label><input type="checkbox" name="tts"> The main speaker explicitly agreed to synthetic voice training.</label>
+<button class="primary">Upload and segment</button><p role="alert"></p></form></dialog>
+<dialog id="download"><form id="package"><div class="line"><h2>Export dataset</h2><button type="button" class="close">Close</button></div>
+<label>Approved recordings<select id="kind"></select></label><p>Private training ZIP with WAV files and metadata. Check split sizes and release rights before sharing.</p>
+<button class="primary">Build ZIP</button><p role="alert"></p></form></dialog>
+<p id="message" role="alert"></p></main></body></html>

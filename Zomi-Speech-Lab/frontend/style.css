@@ -1,0 +1,25 @@
+*{box-sizing:border-box}body{margin:0;background:#f4f6f4;color:#162f30;font:15px/1.5 system-ui,sans-serif}
+header{background:#102d30;color:white}header div,main{width:min(1080px,92%);margin:auto}
+header div,strong,.line,.actions{display:flex;align-items:center;gap:14px}header div{height:76px}
+strong{font-size:19px;letter-spacing:-.5px;margin-right:auto}svg{color:#75e2bb}
+small,header span{font:bold 11px monospace;letter-spacing:1px;color:#397069}header span{color:#92cfbf}
+main{padding:32px 0 90px}.line{justify-content:space-between;flex-wrap:wrap;margin:16px 0}
+h1,h2{letter-spacing:-.8px;overflow-wrap:anywhere;margin:0}h1{font-size:32px}h2{font-size:22px}
+button,input,textarea,select{font:inherit;border:1px solid #ccdad6;background:white;color:inherit;border-radius:9px;padding:10px 14px;max-width:100%}
+button{cursor:pointer;font-weight:600;color:#174541;font-size:14px}button:hover{border-color:#218875;background:#e2f5ed}button:disabled{opacity:.5;cursor:default}
+.primary{background:#116657;color:white;border-color:transparent}.primary:hover{background:#164a45}
+.panel,dialog,#stats article{background:white;border:1px solid #dce4e0;border-radius:16px;padding:22px}
+#login,dialog{width:min(500px,95%);margin:8vh auto;padding:30px;color:inherit}
+dialog{margin:auto}dialog::backdrop{background:#102d3070}
+label{display:block;margin:14px 0;font-weight:500;font-size:14px}input:not([type=checkbox]),textarea,select{display:block;width:100%;margin-top:5px;font-weight:400}
+input[type=checkbox]{accent-color:#116657}p{font-size:14px;color:#566b69;overflow-wrap:anywhere}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:24px 0 36px}
+#stats b{display:block;font-size:28px;margin-top:10px;letter-spacing:-1px}
+#stats article:last-child{background:#d9f2e8;border-color:#c4e9dd}
+#library article{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#library article div{flex:1;min-width:160px;overflow-wrap:anywhere}
+article+article{border-top:1px solid #dee7e2;margin-top:20px;padding-top:20px}
+audio{width:100%;margin:12px 0}.actions{flex-wrap:wrap;gap:8px}#filter{width:auto}
+#message:not(:empty){position:fixed;bottom:12px;left:5%;background:#102d30;color:white;padding:14px;border-radius:10px}
+[role=alert]{color:#a33829}#library:has(>p){text-align:center;padding:48px 15px}
+@media(max-width:700px){#stats{grid-template-columns:1fr 1fr}header span{display:none}.panel,#stats article{padding:15px}h1{font-size:26px}#stats b{font-size:23px}}
