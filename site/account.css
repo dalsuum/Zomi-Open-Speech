@@ -129,3 +129,23 @@
  .workspace .top nav a:first-child{flex:1.2}
  .workspace .top nav .voiceStudioLink{flex:1}
 }
+
+/* Group the active Studio link with the language and account controls. */
+.workspace .top:has(.voiceStudioLink[aria-current]){
+ display:grid;grid-template-columns:1fr auto auto;gap:16px;
+ height:78px;padding-top:0
+}
+.workspace .top nav:has(.voiceStudioLink[aria-current]){
+ order:0;grid-column:auto;height:100%;padding:0
+}
+.workspace .top nav .voiceStudioLink[aria-current]{
+ flex-direction:row;white-space:nowrap;font-size:14px;gap:6px
+}
+@media(max-width:600px){
+ .workspace .top:has(.voiceStudioLink[aria-current]){
+  grid-template-columns:1fr auto;gap:0 14px;height:auto;padding-top:12px
+ }
+ .workspace .top:has(.voiceStudioLink[aria-current]) .brand{grid-column:1/-1}
+ .workspace .top nav:has(.voiceStudioLink[aria-current]){height:50px;justify-self:end}
+ .workspace .top nav .voiceStudioLink[aria-current]{font-size:13px}
+}
