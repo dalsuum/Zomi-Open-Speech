@@ -1,9 +1,15 @@
 /* Volunteer workspace */
-.studio .top{width:min(100% - 60px,1180px)}
-.studio main,.studio footer{width:min(100% - 60px,1080px)}
-.studio nav{gap:clamp(15px,2vw,32px)}
-.studio nav a{gap:7px}
-.studio nav a:lang(my){font-size:14px}
+html{scrollbar-gutter:stable}
+.workspace{display:flex;flex-direction:column;min-height:100vh;min-height:100svh}
+.workspace .top,.workspace main,.workspace footer{width:min(100% - 60px,1160px)}
+.workspace main{flex:1;min-height:0}
+@media(min-width:1101px){
+ .workspace .top{display:grid;grid-template-columns:1fr auto 1fr}
+ .workspace .extras{justify-self:end}
+}
+.workspace nav{gap:clamp(15px,2vw,32px)}
+.workspace nav a{gap:7px}
+.workspace nav a:lang(my){font-size:14px}
 #account{gap:5px;min-height:40px}
 #account svg{width:15px}
 #initials{display:grid;place-items:center;border-radius:50%;background:#155b50;color:#fff9e9;width:38px;height:38px;font-size:14px}
@@ -77,10 +83,10 @@
 .settings+div{margin-top:11px}
 #person{overflow-wrap:anywhere}
 @media(max-width:1000px){
- .studio nav{gap:17px}
- .studio nav a{font-size:14px}
- .studio nav svg,.studio .extras #account i{display:none}
- .studio .top,.studio main,.studio footer{width:calc(100% - 38px)}
+ .workspace nav{gap:17px}
+ .workspace nav a{font-size:14px}
+ .workspace nav svg,.workspace .extras #account i{display:none}
+ .workspace .top,.workspace main,.workspace footer{width:calc(100% - 38px)}
  .dashHero,.detailgrid{gap:12px;grid-template-columns:minmax(0,1.5fr) minmax(286px,1fr)}
  .box{padding:17px 19px}
  .ring>svg{width:98px}
@@ -89,23 +95,23 @@
  .metric i{height:37px;width:37px;border-radius:12px}
  .metric svg{width:20px}
  .nextcard{padding:23px;min-height:198px}
- .studio .brand{font-size:18px}
+ .workspace .brand{font-size:18px}
 }
 @media(max-width:820px){
- .studio .top{height:auto;display:grid;grid-template-columns:1fr auto;padding-top:12px;gap:0}
- .studio nav{order:3;grid-column:1/-1;justify-content:space-around;height:61px;padding-top:4px}
- .studio nav a{gap:5px}
- .studio nav svg{display:block;width:18px}
+ .workspace .top{height:auto;display:grid;grid-template-columns:1fr auto;padding-top:12px;gap:0}
+ .workspace nav{order:3;grid-column:1/-1;justify-content:space-around;height:61px;padding-top:4px}
+ .workspace nav a{gap:5px}
+ .workspace nav svg{display:block;width:18px}
  .metric small{font-size:13px}
- .studio main{padding-top:24px}
+ .workspace main{padding-top:24px}
 }
 @media(max-width:720px){
- .studio .top,.studio main,.studio footer{width:calc(100% - 30px)}
- .studio nav{height:66px;gap:3px}
- .studio nav a,.studio nav a:lang(my){display:flex;flex-direction:column;justify-content:center;flex:1;gap:3px;font-size:12px;line-height:1.6}
- .studio nav a:lang(my){font-size:11px}
- .studio .extras{gap:8px}
- .studio .brand{font-size:17px;gap:7px}
+ .workspace .top,.workspace main,.workspace footer{width:calc(100% - 30px)}
+ .workspace nav{height:66px;gap:3px}
+ .workspace nav a,.workspace nav a:lang(my){display:flex;flex-direction:column;justify-content:center;flex:1;gap:3px;font-size:12px;line-height:1.6}
+ .workspace nav a:lang(my){font-size:11px}
+ .workspace .extras{gap:8px}
+ .workspace .brand{font-size:17px;gap:7px}
  #initials{width:33px;height:33px;font-size:13px}
  #dashboard .intro{align-items:start;margin-bottom:17px}
  #hello{font-size:25px}
@@ -135,15 +141,15 @@
  .tag{font-size:11px;padding:4px 8px}
  .recent .link{font-size:12px}
  .box,.nextcard{border-radius:16px}
- .studio footer{justify-content:center;flex-direction:column;gap:0}
+ .workspace footer{justify-content:center;flex-direction:column;gap:0}
 }
 @media(max-width:380px){
- .studio .brand{font-size:15px}
- .studio .top,.studio main,.studio footer{width:calc(100% - 22px)}
+ .workspace .brand{font-size:15px}
+ .workspace .top,.workspace main,.workspace footer{width:calc(100% - 22px)}
  .metric{padding:10px;gap:7px}
  .metric i{width:31px;height:31px}
- .metric small,.studio nav a{font-size:11px}
- .recent .link svg,.studio #account i{display:none}
+ .metric small,.workspace nav a{font-size:11px}
+ .recent .link svg,.workspace #account i{display:none}
  .box{padding:15px}
  #hello{font-size:23px}
 }
@@ -153,3 +159,13 @@
 .nextcard .eyebrow span{color:#704934}
 #steps:has(span:nth-child(11)){gap:2px}
 @media(max-width:740px){.session{width:86px}}
+@media(max-width:390px){
+ .workspace .brand{gap:5px;font-size:14px}
+ .workspace .brand img{width:25px;height:25px}
+ .workspace .extras{gap:5px}
+ .workspace #language{padding-inline:6px}
+}
+@media(max-width:350px){
+ .workspace .brand img{display:none}
+ .workspace nav a:lang(my){font-size:10px}
+}

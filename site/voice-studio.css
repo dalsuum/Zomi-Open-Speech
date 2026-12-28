@@ -4,7 +4,7 @@
 :host {
   margin: 0;
   display: block;
-  padding-bottom: 24px;
+  padding-bottom: 0;
   color: #173e39;
   font:
     15px/1.5 "Segoe UI",
@@ -441,11 +441,13 @@ main.wrap {
 }
 .bar {
   height: auto;
-  padding: 18px 0;
+  padding: 0 0 14px;
   flex-wrap: wrap;
 }
 .brand {
-  font-size: 22px;
+  font-size: clamp(28px,3.3vw,36px);
+  letter-spacing: -1px;
+  line-height: 1.2;
 }
 .local {
   display: none;

@@ -1,5 +1,7 @@
 "use strict";
 const copy={...accountCopy,
+ dashboard:["Dashboard","မှတ်တမ်း"],record:["Record","အသံသွင်း"],
+ words:["Word list","စကားလုံးများ"],mine:["My voice","ကိုယ့်အသံ"],
  yourVoice:["Your voice.","သင့်အသံ။"],ourLanguage:["Our language.","တို့ဘာသာစကား။"],
  intro:["Read short Tedim sentences to help build an open speech dataset for the Zomi community.","ဇိုမီးလူထုအတွက် အများသုံးအသံဒေတာ စုဆောင်းရာမှာ တီတိန်စာကြောင်းတိုလေးတွေ ဖတ်ပေးပါ။"],
  how:["How it works","အသုံးပြုနည်း"],privacy:["Privacy","ကိုယ်ရေးအချက်အလက်"],team:["Review team","စိစစ်သူများ"],
@@ -51,11 +53,16 @@ function render(){
 }
 function change(){
  const studio=location.hash==="#voice-studio";
+ document.body.classList.toggle("welcome",!studio);
+ document.body.classList.toggle("workspace",studio);
+ $("guestWorkspace").hidden=!studio;
+ $("help").hidden=studio;
  document.querySelector(".gateway").hidden=studio;
  $("voice-studio").hidden=!studio;
  $("studioHome").hidden=!studio;
  const link=document.querySelector(".voiceStudioLink");
  if(studio){
+   if(!completed)render();
    document.title="Voice Studio · Zomi Open Speech";
    link.setAttribute("aria-current","page");
    window.scrollTo(0,0);return
@@ -84,7 +91,8 @@ $("authForm").onsubmit=async e=>{
    if(mode==="login"){
      if(!(await api("account/status")).alias){notify(lang?"Cookie ခွင့်ပြုပေးပါ။":"Please allow cookies to sign in.");return}
      try{localStorage.setItem("zomi-session",String(Date.now()))}catch{}
-     location.replace("/");return
+     const destination=["#dashboard","#record","#words","#mine"].includes(location.hash)?location.hash:"";
+     history.replaceState(null,"","/"+destination);location.reload();return
    }
    completed=true;$("forms").hidden=true;$("language").disabled=true;
    $("saved").replaceChildren(recoveryPanel(result.recovery,username,mode==="recover",{label:"signin",action:()=>{
