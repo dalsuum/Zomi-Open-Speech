@@ -1,5 +1,10 @@
 "use strict";
 const $ = id => document.getElementById(id);
+const sessionTag=document.querySelector('meta[name="team-session"]')?.content;
+if(sessionTag){
+  window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
+  $("key").autocomplete="off";
+}
 let key="", sources=[], active, cursor=0, last=0, urls=[], timer;
 const element=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
 const button=(text,fn)=>Object.assign(element("button",text),{onclick:fn});
@@ -12,7 +17,11 @@ function notify(msg){
   timer=setTimeout(()=>$("message").textContent="",6000);
 }
 async function api(path,options={}){
-  const r=await fetch("/api/"+path,{...options,headers:{Authorization:"Bearer "+key,...options.headers}});
+  const r=await fetch("./api/"+path,{...options,redirect:"error",headers:{
+    ...(sessionTag?{"X-Zomi":"1","X-Lab-Session":sessionTag}:{}),Authorization:"Bearer "+key,...options.headers}});
+  if(sessionTag && [403,409].includes(r.status) && r.headers.has("X-Team-Expired")){
+    key=""; location.reload(); throw Error("Sign in to Team again.");
+  }
   if(!r.ok){
     const data=await r.json().catch(()=>({}));
     throw Error(r.status===401?"Check your access key.":typeof data.detail==="string"?data.detail:"Request failed ("+r.status+")");

@@ -1,6 +1,13 @@
 {$DOMAIN} {
     encode zstd gzip
-    request_body {
+    @upload {
+        path /team/lab/api/sources
+    }
+    request_body @upload {
+        max_size 4297967296
+    }
+    @standard not path /team/lab/api/sources
+    request_body @standard {
         max_size 3MB
     }
     reverse_proxy app:8000

@@ -289,6 +289,99 @@ def team_page():
     return FileResponse(SITE/"team.html")
 
 
+LAB_UI = ROOT / "Zomi-Speech-Lab" / "frontend"
+
+
+def lab_session(req):
+    check_team(req, "export")
+    return hashlib.sha256(b"lab-tab:" + req.cookies[TEAM].encode()).hexdigest()
+
+
+@app.get("/team/lab/")
+def lab_page(req: Request):
+    try:
+        tag = lab_session(req)
+    except HTTPException as exc:
+        if exc.status_code == 401:
+            return Response(status_code=303, headers={"Location": "/team"})
+        raise
+    html = (LAB_UI / "index.html").read_text(encoding="utf-8")
+    return Response(html.replace("<head>", f'<head><meta name="team-session" content="{tag}">', 1),
+                    media_type="text/html")
+
+
+@app.get("/team/lab/{asset}")
+def lab_asset(req: Request, asset: str):
+    check_team(req, "export")
+    if asset not in ("app.js", "style.css"):
+        raise HTTPException(404)
+    return FileResponse(LAB_UI / asset)
+
+
+LAB_ROUTES = {
+    "GET": r"sources|clips/[0-9a-f]{32}|audio/[0-9]+|export/(stt|tts)",
+    "POST": r"sources",
+    "PUT": r"clips/[0-9]+",
+    "DELETE": r"sources/[0-9a-f]{32}",
+}
+
+
+@app.api_route("/team/lab/api/{path:path}", methods=list(LAB_ROUTES))
+async def lab_api(req: Request, path: str):
+    import httpx
+
+    try:
+        tag = await run_in_threadpool(lab_session, req)
+    except HTTPException:
+        return Response(status_code=403, headers={"X-Team-Expired": "1"})
+    if req.headers.get("x-lab-session") != tag:
+        return Response(status_code=409, headers={"X-Team-Expired": "1"})
+    if not re.fullmatch(LAB_ROUTES[req.method], path):
+        raise HTTPException(404)
+    if not allow(req, "lab", 300):
+        raise HTTPException(429, "Too many Lab requests.")
+    auth = req.headers.get("authorization", "")
+    if not auth.startswith("Bearer "):
+        raise HTTPException(401)
+    headers = {"authorization": auth, "accept-encoding": "identity"}
+    if req.method in ("POST", "PUT"):
+        size = req.headers.get("content-length", "")
+        limit = 4 * 1024**3 + 3000000 if req.method == "POST" else 3000000
+        if not size.isdecimal() or len(size) > 10 or int(size) > limit:
+            raise HTTPException(413, "Missing or oversized upload length.")
+        headers.update({"content-type": req.headers.get("content-type", ""), "content-length": size})
+
+    # Fixed SSH Unix socket. Never forward staff cookies, redirects or arbitrary response headers.
+    transport = httpx.AsyncHTTPTransport(uds="/run/lab/speech.sock")
+    client = httpx.AsyncClient(transport=transport, timeout=httpx.Timeout(900, connect=5), trust_env=False)
+    try:
+        request = client.build_request(req.method, "http://lab/api/" + path, params=req.query_params,
+                                       headers=headers, content=req.stream() if "content-length" in headers else None)
+        upstream = await client.send(request, stream=True)
+    except httpx.HTTPError:
+        await client.aclose()
+        raise HTTPException(503, "Speech Lab is offline. Check the private SSH tunnel.") from None
+    except BaseException:
+        await client.aclose()
+        raise
+
+    async def stream():
+        try:
+            async for chunk in upstream.aiter_raw():
+                yield chunk
+        finally:
+            await upstream.aclose()
+            await client.aclose()
+
+    mime = "application/json"
+    if upstream.is_success:
+        if path.startswith("audio/"):
+            mime = "audio/wav"
+        elif path.startswith("export/"):
+            mime = "application/zip"
+    return StreamingResponse(stream(), status_code=upstream.status_code, media_type=mime)
+
+
 @app.get("/healthz")
 def health():
     with db() as c:

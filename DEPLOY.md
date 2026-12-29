@@ -166,3 +166,26 @@ For upgrades follow the instructions above, then repeat the health and consent c
 ## Limits
 
 The provided Compose stack is for a single VM. The app runs one worker on a private Docker network and trusts only traffic arriving there from the bundled proxy. Do not attach arbitrary containers to that network or publish the app port. Exporting uses CPU, temporary disk and a read snapshot. For sustained high concurrency or many gigabytes, migrate to a job queue, private object storage, a managed database and centralized identity management. Plan a separate, reviewed publication workflow for any external dataset hub.
+
+## Team Speech Lab
+
+**Owner and Admin** can open **Speech Lab ↗** in a separate tab at `/team/lab/`. Each tab requires the private Lab key and uses the current Team sign-in. Lock or reload to clear the key. Signing out or switching Team sessions blocks subsequent Lab requests. Close the tab to clear previously displayed data. The cloud app relays media and the key over HTTPS and SSH, so only connect a trusted cloud host. The Lab database stays on Proxmox. The CLI and standalone Lab still work independently.
+
+On the **cloud VM**, use the SSH account that will receive the tunnel. From the updated community checkout, with the existing production .env, run the following once. These instructions assume standard Docker UID mapping and app UID 10001.
+
+```bash
+sudo apt-get install -y acl
+sudo install -d -m 700 -o "$(id -u)" -g "$(id -g)" /srv/zomi-lab-link
+sudo setfacl -m u:10001:--x /srv/zomi-lab-link
+sudo docker compose config --quiet
+sudo docker compose run --rm --no-deps proxy caddy validate --config /etc/caddy/Caddyfile
+sudo docker compose up -d --build --force-recreate app proxy
+```
+
+On the **Lab VM**, leave the existing Lab running on loopback. From an updated Zomi-Open-Speech checkout, run the following in an interactive terminal (or tmux). Replace the destination with the cloud VM SSH login. Verify the host fingerprint. No public port 8090 or inbound connection to the Lab VM is needed.
+
+```bash
+bash Zomi-Speech-Lab/team-link.sh user@CLOUD_HOST
+```
+
+Keep the connection open. The SSH server must permit remote Unix socket forwarding. If a disconnected tunnel leaves a stale socket, first confirm the previous link is stopped, then remove only `/srv/zomi-lab-link/speech.sock` on the cloud host and reconnect. If the tab reports offline, check the local Lab health, SSH session and socket ACL. Verify a known source in the tab, test Lock, and verify a reviewer cannot open the URL. Only the Lab sources endpoint has an increased Caddy request limit. External CDN upload limits still apply.

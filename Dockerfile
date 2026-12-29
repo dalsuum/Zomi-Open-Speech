@@ -10,6 +10,7 @@ RUN python -m pip install --no-cache-dir -r requirements.txt
 COPY server.py accounts.py staff.py retention.py audio_io.py prompts.py prompts.csv certificates.py certificate_pdf.py ./
 RUN python -c "from certificate_pdf import render; assert render(dict(name='Myanmar မြန်မာ',issued=0,words=1,serial='TEST')).startswith(b'%PDF')"
 COPY site ./site
+COPY Zomi-Speech-Lab/frontend/index.html Zomi-Speech-Lab/frontend/app.js Zomi-Speech-Lab/frontend/style.css ./Zomi-Speech-Lab/frontend/
 COPY ops/backup.py ./ops/
 USER 10001:10001
 EXPOSE 8000

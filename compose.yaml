@@ -12,6 +12,7 @@ services:
       MAX_AUDIO_MB: ${MAX_AUDIO_MB:-4096}
     volumes:
       - speech:/data
+      - /srv/zomi-lab-link:/run/lab:ro
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
