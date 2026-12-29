@@ -102,8 +102,10 @@ If the original admin key is unavailable, the VM operator can still create the o
 ### Give each person their own account
 
 1. In the owner dashboard, select **Team access → + Add Team Member**. Enter a display name and a unique username. Each invitation starts with **Reviewer** selected. Choose **Word Editor** or **Admin** if the person needs those permissions. Team usernames are separate from volunteer usernames.
-2. Choose **Create invitation**. Give the username and one-time code to that person privately through a trusted channel. The code appears once and expires in 24 hours. No email is sent. Use **Reissue code** if necessary.
-3. The invited person opens `/team`, chooses **Activate account**, enters the username without `@` and the code, and sets their own password. They can then sign in. Each person should have one account and keep their password private.
+2. Choose **Create invitation**. Only the Owner can issue invitations. Copy the activation link and one-time code before closing the dialog. Deliver them manually to the intended member, preferably over separate private channels. Both expire one hour after issuance. No email is sent.
+3. The member opens the link, checks the displayed username, enters the code and sets a password. Opening the link does not consume it. Successful activation consumes both credentials. Sign in at /team afterward. If needed, reopen the original link because the page removes the secret from the address bar.
+
+Upgrading invalidates outstanding legacy code-only invitations. Use **Reissue invitation** for pending members. Reissuing or resetting a password replaces both credentials. Already activated accounts retain their passwords.
 
 | Role | Review audio | Edit word plan | Volunteer names and dataset exports | Manage accounts and read activity |
 | --- | --- | --- | --- | --- |

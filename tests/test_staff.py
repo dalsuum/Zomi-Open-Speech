@@ -46,7 +46,7 @@ class StaffTests(unittest.TestCase):
 
     def activate(self, username, ticket, password=PW):
         other=self.client(False)
-        r=other.post(TEAM+"activate",json={"username":username,"code":ticket["code"],"password":password})
+        r=other.post(TEAM+"activate",json={"username":username,"link":ticket["link"],"code":ticket["code"],"password":password})
         self.assertEqual(r.status_code,200,r.text)
         self.login(other, username, password)
         return other
@@ -85,9 +85,35 @@ class StaffTests(unittest.TestCase):
         self.assertTrue(any(r["action"]=="Created owner and retired shared keys" for r in self.events()))
         self.assertEqual(self.a.get("/api/state").status_code,200)
 
+    def test_private_link_required(self):
+        with patch.object(staff,"now",return_value=staff.now()) as clock:
+            ticket=self.invite()
+            self.assertEqual(ticket["expires"],clock.return_value+3600)
+        self.assertNotIn("Activate account", self.old.get("/team").text)
+        self.assertIn("activation",self.old.get("/team/activate").text)
+        request={"password":PW,"username":"helper","code":ticket["code"]}
+        self.assertEqual(self.old.post(TEAM+"activate",json=request).status_code,400)
+        other=self.invite("second")
+        self.assertEqual(self.old.post(TEAM+"activate",json=dict(request,link=other["link"])).status_code,400)
+        link={"link":ticket["link"]}
+        preview=self.old.post(TEAM+"invitation",json=link)
+        self.assertEqual(preview.json()["username"],"helper")
+        self.assertNotIn(ticket["code"],preview.text)
+        with patch.object(staff,"now",return_value=ticket["expires"]):
+            self.assertEqual(self.old.post(TEAM+"invitation",json=link).status_code,400)
+        self.activate("helper",ticket)
+        self.assertEqual(self.old.post(TEAM+"invitation",json=link).status_code,400)
+
+    def test_legacy_invitation_retired(self):
+        ticket=self.invite()
+        with server.db(True) as c:
+            c.execute("UPDATE staff_members SET invitation=? WHERE id=?",(accounts.digest("legacy"),ticket["id"]))
+            staff.migrate(c)
+            self.assertIsNone(c.execute("SELECT invitation FROM staff_members WHERE id=?",(ticket["id"],)).fetchone()[0])
+
     def test_one_time_setup_bound_to_person_and_backup_privacy(self):
         invite=self.invite()
-        data={"username":"helper","password":PW,"code":invite["code"]}
+        data={"username":"helper","password":PW,"link":invite["link"],"code":invite["code"]}
         self.assertEqual(self.team.post(TEAM+"staff",json={"username":"HELPER","role":"reviewer","name":"Duplicate"}).status_code,409)
         self.assertEqual(self.old.post(TEAM+"activate",json=dict(data,username="founder")).status_code,400)
         self.assertEqual(self.old.post(TEAM+"activate",json=dict(data,password="short")).status_code,400)
@@ -113,7 +139,7 @@ class StaffTests(unittest.TestCase):
         self.assertEqual(self.member(invite["id"])["status"],"active")
         for route in ("staff","activity","overview"):
             body=self.team.get(TEAM+route).text
-            for value in (invite["code"],accounts.digest(invite["code"]),PW,"scrypt1","password_hash"):
+            for value in (invite["link"],invite["code"],accounts.digest(invite["code"]),PW,"scrypt1","password_hash"):
                 self.assertNotIn(value,body)
 
     def test_role_changes_reset_and_disable_revoke_all_sessions(self):
@@ -147,7 +173,7 @@ class StaffTests(unittest.TestCase):
         self.change(mid,"disable")
         ticket=self.change(mid,"enable")
         for old in (first,second):
-            self.assertEqual(self.old.post(TEAM+"activate",json={"username":"helper","password":PW,"code":old["code"]}).status_code,400)
+            self.assertEqual(self.old.post(TEAM+"activate",json={"username":"helper","password":PW,"link":old["link"],"code":old["code"]}).status_code,400)
         client=self.activate("helper",ticket)
         other=self.client(False)
         self.login(other,"helper")

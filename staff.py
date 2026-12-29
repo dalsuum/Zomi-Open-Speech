@@ -21,7 +21,7 @@ PERMISSIONS = {
 ASSIGNABLE = ("admin", "editor", "reviewer")
 CATEGORIES = ("access", "team", "words", "review", "data", "retention")
 LIFETIME = 8 * 3600
-INVITE_TTL = 24 * 3600
+INVITE_TTL = 3600
 OWNER_CODE_TTL = 30 * 60
 VM = {"id": None, "role": "operator"}
 
@@ -54,6 +54,8 @@ def now():
 
 
 def migrate(c):
+    # Retire legacy code-only invitations without affecting active members.
+    c.execute("UPDATE staff_members SET invitation=NULL,expires=NULL WHERE invitation IS NOT NULL AND invitation NOT LIKE 'v2:%'")
     if "member" not in {r["name"] for r in c.execute("PRAGMA table_info(sessions)")}:
         c.execute("ALTER TABLE sessions ADD COLUMN member INTEGER REFERENCES staff_members(id)")
     c.execute("CREATE INDEX IF NOT EXISTS sessions_member ON sessions(member)")
@@ -133,16 +135,36 @@ def login(db, data, old, admin, reviewer):
 
 
 def issue(c, member_id):
-    code = secrets.token_urlsafe(24)
+    link = secrets.token_urlsafe(32)
+    code = secrets.token_urlsafe(16)
     expiry = now() + INVITE_TTL
     c.execute("UPDATE staff_members SET invitation=?,expires=? WHERE id=?",
-              (accounts.digest(code), expiry, member_id))
-    return {"id": member_id, "code": code, "expires": expiry}
+              (invitation_proof(link,code), expiry, member_id))
+    return {"id": member_id, "code": code, "link": link, "expires": expiry}
+
+
+def invitation_proof(link,code):
+    return "v2:" + accounts.digest(link) + ":" + accounts.digest(link + "." + code)
+
+
+def preview(c, data):
+    link = accounts.field(data,"link")
+    prefix = "v2:" + accounts.digest(link) + ":"
+    member = c.execute("""SELECT username,expires FROM staff_members
+        WHERE invitation GLOB ? AND expires>? AND active=1
+        AND role!='owner' AND password_hash IS NULL""",(prefix+"*",now())).fetchone()
+    if not member:
+        raise HTTPException(400,"inviteInvalid")
+    return {**dict(member), "remaining":max(0,member["expires"]-now())}
 
 
 def activate(db, data):
     username = accounts.handle(data)
-    proof = accounts.digest(accounts.field(data, "code").strip())
+    link = accounts.field(data,"link")
+    code = accounts.field(data,"code").strip()
+    if len(link)!=43 or len(code)!=22:
+        raise HTTPException(400,"inviteInvalid")
+    proof = invitation_proof(link,code)
     match = """username=? AND invitation=? AND expires>? AND active=1
                AND role!='owner' AND password_hash IS NULL"""
     with db() as c:

@@ -288,6 +288,11 @@ async def studio_clip(req: Request, index: int):
     return await studio_request(req, f"/samples/{index}")
 
 
+@app.get("/team/activate")
+def invite_page():
+    return FileResponse(SITE/"activate.html")
+
+
 @app.get("/team")
 def team_page():
     return FileResponse(SITE/"team.html")
@@ -820,6 +825,15 @@ async def login(req: Request, response: Response):
     token,tier=await run_in_threadpool(staff.login,db,await fields(req),req.cookies.get(TEAM,""),ADMIN,REVIEWER)
     cookie(response,TEAM,token,STAFF_TTL)
     return {"role":tier}
+
+
+@app.post("/api/team/invitation")
+async def preview_invitation(req:Request):
+    if not allow(req,"team-preview",20,300):
+        fail("rate",429)
+    data = await fields(req,512)
+    with db() as c:
+        return staff.preview(c,data)
 
 
 @app.post("/api/team/activate")
