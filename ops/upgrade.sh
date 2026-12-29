@@ -19,8 +19,10 @@ from pathlib import Path
 env = Path(".env")
 with env.open("a+") as f:
     f.seek(0)
-    if not any(line.strip().startswith("TEAM_LAB_KEY=") for line in f):
-        f.write("\nTEAM_LAB_KEY=" + secrets.token_urlsafe(36) + "\n")
+    lines = f.readlines()
+    for name in ("TEAM_LAB_KEY","GUIDE_ADMIN_TOKEN"):
+        if not any(line.strip().startswith(name+"=") for line in lines):
+            f.write("\n"+name+"="+secrets.token_urlsafe(36)+"\n")
 PY
 compose config --quiet
 domain="$(sed -n 's/^DOMAIN=//p' .env)"

@@ -22,7 +22,7 @@ if domain.endswith((".example.org",".example.com",".example.net")):
 try:
     with Path(".env").open("x",encoding="utf-8") as f:
         f.write(f"DOMAIN={domain}\nCONTACT_EMAIL={email}\n")
-        for role in ("ADMIN_KEY","REVIEW_KEY","TEAM_LAB_KEY"):
+        for role in ("ADMIN_KEY","REVIEW_KEY","TEAM_LAB_KEY","GUIDE_ADMIN_TOKEN"):
             f.write(f"{role}={secrets.token_urlsafe(36)}\n")
         f.write("MAX_AUDIO_MB=4096\n")
 except FileExistsError:

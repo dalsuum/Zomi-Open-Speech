@@ -10,10 +10,30 @@ ideas.className="guideIdeas";input.maxLength=320;input.required=true;input.autoc
 form.append(input,send);box.append(head,log,ideas,form,note);
 const privacy=el("label"),cloud=el("input"),consent=el("span");
 cloud.type="checkbox";cloud.checked=true;privacy.append(cloud,consent);box.insertBefore(privacy,note);
-document.body.append(open,box);
+open.hidden=true;document.body.append(open,box);
 let history=null;
 cloud.onchange=()=>{history=null;previous=""};
 let previous="",picked=false;
+function visibility(enabled){
+ open.hidden=!enabled;
+ if(!enabled){
+   if(box.open)box.close();
+   history=null;previous="";log.replaceChildren();input.value="";
+ }
+}
+let checking=false;
+async function refreshVisibility(){
+ if(checking||document.hidden)return;
+ checking=true;
+ try{
+   const r=await fetch("/api/culture/status",{credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(8000)});
+   if(r.ok)visibility((await r.json()).enabled===true)
+ }catch{}finally{checking=false}
+}
+refreshVisibility();
+setInterval(refreshVisibility,30000);
+document.addEventListener("visibilitychange",refreshVisibility);
+window.addEventListener("pageshow",refreshVisibility);
 function launcher(){open.textContent=document.documentElement.lang==="my"?"ဇိုမီးအကြောင်း မေးရန်":"Ask Zomi"}
 launcher();
 new MutationObserver(launcher).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
@@ -45,6 +65,8 @@ form.onsubmit=async e=>{
  try{
    const r=await fetch("/api/culture",{method:"POST",credentials:"omit",headers:{"X-Zomi":"1","Content-Type":"application/json"},
      body:JSON.stringify({question,lang:lang.value,previous,cloud:cloud.checked,history}),signal:AbortSignal.timeout(52000)});
+   if(r.status===403){visibility(false);return}
+   if(open.hidden)return;
    if(r.status===429){reply.textContent=my?"တစ်မိနစ်နောက် ထပ်မေးပါ။":"Please try again in a minute.";return}
    if(!r.ok)throw Error();
    const data=await r.json();previous=data.topic;reply.textContent=data.answer;

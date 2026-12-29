@@ -3,7 +3,7 @@ const roleLabels={owner:"Owner",admin:"Admin",editor:"Word Editor",reviewer:"Rev
 const roleHelp={
  reviewer:"Listen to clips, approve recordings or request a retake. Read the word plan.",
  editor:"Add and edit prompts, set goals and resolve reports. No access to recordings or volunteer names.",
- admin:"Manage the word plan, review audio, view volunteer names and export datasets. Only the owner manages access and reads the log."
+ admin:"Manage the word plan, review audio, view volunteer names, export datasets and manage Ask Zomi. Only the owner manages access and reads the log."
 };
 const categoryLabels={team:"Team",review:"Review",data:"Data",words:"Word plan",access:"Access",retention:"Log management"};
 Object.assign(messages,{

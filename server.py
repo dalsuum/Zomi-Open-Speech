@@ -49,6 +49,8 @@ ACCOUNT = "__Host-volunteer" if SECURE else "volunteer"
 TEAM = "__Host-staff" if SECURE else "staff"
 EXPORT_LOCK = threading.Lock()
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS chat_settings(id INTEGER PRIMARY KEY CHECK(id=1), enabled INTEGER NOT NULL);
+INSERT OR IGNORE INTO chat_settings VALUES(1,1);
 CREATE TABLE IF NOT EXISTS prompts(
  id INTEGER PRIMARY KEY, topic TEXT NOT NULL, word TEXT NOT NULL, text TEXT NOT NULL,
  goal INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1, verified INTEGER NOT NULL DEFAULT 0);
@@ -411,9 +413,67 @@ async def fields(req, cap=4096):
     return obj
 
 
+@app.get("/api/culture/status")
+def chat_status():
+    with db() as c:
+        return {"enabled":bool(c.execute("SELECT enabled FROM chat_settings WHERE id=1").fetchone()[0])}
+
+
+@app.post("/api/team/chat/visibility")
+async def chat_visibility(req: Request):
+    enabled = (await fields(req)).get("enabled")
+    if type(enabled) is not bool:
+        fail("input")
+    with db(True) as c:
+        user = actor(c, req, "chat")
+        c.execute("UPDATE chat_settings SET enabled=? WHERE id=1",(enabled,))
+        staff.log(c,user,"team","Enabled Ask Zomi" if enabled else "Disabled Ask Zomi")
+    return {"enabled":enabled}
+
+
+@app.api_route("/api/team/chat/key",methods=["GET","POST"])
+async def chat_key(req: Request):
+    import httpx
+    with db() as c:
+        user = actor(c, req, "chat")
+    token = os.getenv("GUIDE_ADMIN_TOKEN","")
+    if len(token)<32:
+        fail("relayDown",503)
+    body = None
+    if req.method == "POST":
+        if not allow(req,"chat-key",5,300):
+            fail("rate",429)
+        data = await fields(req,1024)
+        if data == {"action":"remove"}:
+            key = ""
+        else:
+            key = data.get("key")
+            if not isinstance(key,str) or not re.fullmatch(r"sk-or-[A-Za-z0-9_-]{20,480}",key):
+                fail("invalidRouterKey")
+        body = {"key":key}
+    try:
+        async with httpx.AsyncClient(timeout=12,trust_env=False) as client:
+            r = await client.request(req.method,"http://guide-relay:8120/settings",json=body,
+                                     headers={"Authorization":"Bearer "+token})
+            if r.status_code == 400:
+                fail("invalidRouterKey")
+            r.raise_for_status()
+            configured = r.json()["configured"]
+            if type(configured) is not bool:
+                fail("relayDown",503)
+    except (httpx.HTTPError,KeyError,TypeError,ValueError):
+        fail("relayDown",503)
+    if body is not None:
+        with db(True) as c:
+            staff.log(c,user,"team","Updated OpenRouter key" if configured else "Removed OpenRouter key")
+    return {"configured":configured}
+
+
 @app.post("/api/culture")
 async def culture_question(req: Request):
     import culture
+    if not chat_status()["enabled"]:
+        fail("chatDisabled",403)
     if not allow(req, "culture", 12):
         fail("rate", 429)
     data = await fields(req, 8192)

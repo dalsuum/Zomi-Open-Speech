@@ -190,17 +190,19 @@ Run the existing upgrade command. It downloads Qwen3 1.7B (about 1.4 GB) once in
 
 ### OpenRouter fallback
 
-For an existing deployment, run these commands from the project root on the VM. Create a dedicated key at https://openrouter.ai/settings/keys and set a spending limit. Paste it only into the hidden terminal prompt. Keep the private .env outside backups shared with others.
+For an existing deployment run `git pull --ff-only && bash ops/upgrade.sh` once from the project root. Sign back in at /team as Owner or Admin and open **Ask Zomi**.
 
-```bash
-git pull --ff-only && python3 ops/configure-openrouter.py && bash ops/upgrade.sh
-```
+- **Public chat** controls the launcher for visitors and volunteers. Turning it off rejects new questions immediately. Open pages refresh their visibility within 30 seconds while active. Requests already in progress may finish.
+- **Verify and save** checks a dedicated [OpenRouter key](https://openrouter.ai/settings/keys) before storing it. Set a spending limit in OpenRouter. A rejected replacement leaves the old key intact. The dashboard reports whether a key exists and never returns its value.
+- **Remove key** disables external fallback for new requests. Revoke the old credential separately on OpenRouter. Local answers remain available while public chat is on.
 
-The model defaults to openrouter/free. Availability and quality vary. A paid OPENROUTER_MODEL in .env may incur charges. The key is injected into guide-relay only. The relay allows two concurrent requests and ten attempts per minute across the whole site. The main endpoint allows 12 questions per client IP per minute. Each question is limited to 320 characters.
+The relay stores the dashboard override as a mode 0600 file in the private guide_settings volume. Protect the volume as a secret. It is separate from the community SQLite backup. The visibility switch is stored in the community database. The deployment generates GUIDE_ADMIN_TOKEN automatically for internal settings requests. A legacy OPENROUTER_API_KEY environment variable is only used before the first dashboard change. Removal writes an empty override so the legacy key stays disabled. Remove stale environment keys during maintenance.
+
+The model defaults to openrouter/free. Availability and quality vary. A paid OPENROUTER_MODEL in .env may incur charges. The relay allows two concurrent requests and ten attempts per minute across the whole site. The main endpoint allows 12 questions per client IP per minute. Each question is limited to 320 characters.
 
 The public form has **Use OpenRouter if needed** enabled by default. It sends the current question, the last exchange and optional public reference notes through the relay to OpenRouter and its model provider if Ollama is busy, slow (12 seconds), offline or reports uncertainty. Turn off the checkbox to keep the exchange local. Changing the option clears the context for the next question. No transcript database is created. The model can still be confidently wrong. Related reading is context, not a fact-check of generated text.
 
-Verify with a new question such as “What is a subnet mask?” Look for Local · Ollama or OpenRouter below the answer. A guide label means both generation paths were unavailable or external fallback was disabled. Check model installation with `sudo docker compose exec ollama ollama list`. Retry a missing model download with `sudo docker compose run --rm --no-deps guide-download`. Removing OPENROUTER_API_KEY from .env and recreating guide-relay disables external generation.
+Verify with a new question such as “What is a subnet mask?” Look for Local · Ollama or OpenRouter below the answer. A guide label means both generation paths were unavailable or external fallback was disabled. Check model installation with `sudo docker compose exec ollama ollama list`. Retry a missing model download with `sudo docker compose run --rm --no-deps guide-download`.
 
 ### Wikipedia context
 

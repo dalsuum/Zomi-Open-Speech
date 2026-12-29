@@ -1,7 +1,7 @@
 #askZomi,#cultureGuide form button{background:#096558;color:white;border-radius:24px;padding:10px 18px;font-size:15px}
 #askZomi{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));right:16px;z-index:14;box-shadow:0 4px 16px #183c3833}
 #askZomi:before{content:"✦";margin-right:7px}
-body:has(#askZomi){padding-bottom:72px}
+body:has(#askZomi:not([hidden])){padding-bottom:72px}
 #cultureGuide{margin:auto;padding:18px;width:min(440px,94vw);max-height:92dvh;border:none;border-radius:20px;color:var(--ink);background:var(--paper)}
 #cultureGuide::backdrop{background:#122e2c70}
 #cultureGuide>div:first-child,#cultureGuide form,#cultureGuide .guideIdeas{display:flex;gap:8px;align-items:center}

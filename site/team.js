@@ -10,7 +10,7 @@ const messages={login:"Check your sign-in details and try again.",admin:"Your ro
 let revealPrompt=null;
 function can(permission){return model?.permissions?.includes(permission)}
 function loginForm(){
- resetStaffUI();delete document.body.dataset.member;
+ $("chatSecret").value="";resetStaffUI();delete document.body.dataset.member;
  closeModal();
  $("hear").pause();$("hear").removeAttribute("src");$("hear").load();$("password").value="";
  $("panel").hidden=$("logout").hidden=true;$("login").hidden=$("back").hidden=false;
@@ -47,6 +47,7 @@ $("rosterFirst").onclick=()=>work(()=>listVolunteers(0));
 $("rosterNext").onclick=()=>work(()=>listVolunteers(rosterNext));
 function go(where){
  if(where!=="queue")$("hear").pause();
+ if(where!=="chatSettings")$("chatSecret").value="";
  section=where;
  $$("[data-section]").forEach(b=>{
    const yes=b.dataset.section===where;
@@ -107,6 +108,7 @@ async function reload(){
  if(cursor&&!model.queue.length){cursor=0;return reload()}
  display();
  if(section==="volunteers")await listVolunteers(rosterCursor);
+ if(section==="chatSettings")await loadChatSettings();
  if(section==="staff"||section==="activity")await loadStaff(section)
 }
 let editing=null;
@@ -241,6 +243,7 @@ $$("[data-section]").forEach(b=>b.onclick=()=>work(async()=>{
  go(b.dataset.section);
  if(section==="volunteers")await listVolunteers(0);
  else $("roster").replaceChildren();
+ if(section==="chatSettings")await loadChatSettings();
  if(section==="staff"||section==="activity")await loadStaff(section)
 }));
 $("csvFile").onchange=async()=>{
@@ -259,3 +262,47 @@ for(const task of ["tts","stt"])$(task).onclick=()=>{
  const a=el("a");a.href=link;a.download="";document.body.append(a);a.click();a.remove()
 };
 window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
+
+Object.assign(messages,{invalidRouterKey:"OpenRouter rejected the key. Check it and try again.",relayDown:"Cannot confirm the key. Refresh and check the relay."});
+function showChatSwitch(enabled){
+ const toggle=$("chatToggle");
+ toggle.disabled=false;
+ toggle.setAttribute("aria-checked",String(enabled));
+ toggle.textContent=enabled?"Chat enabled":"Chat disabled";
+}
+function showChatKey(configured){
+ $("chatKeyStatus").textContent=configured?"Key configured · saved value hidden":"No key · local answers only";
+ $("chatRemove").hidden=!configured;
+ $("chatSave").textContent=configured?"Verify and replace":"Verify and save";
+}
+async function loadChatSettings(){
+ $("chatNotice").textContent="";$("chatToggle").disabled=true;
+ $("chatKeyStatus").textContent="Checking…";$("chatRemove").hidden=true;
+ showChatSwitch((await api("culture/status")).enabled);
+ try{showChatKey((await api("team/chat/key")).configured)}
+ catch(e){$("chatKeyStatus").textContent="Key status unavailable";throw e}
+}
+$("chatToggle").onclick=()=>work(async()=>{
+ const toggle=$("chatToggle"),enabled=toggle.getAttribute("aria-checked")!=="true";
+ toggle.disabled=true;
+ try{
+   showChatSwitch((await api("team/chat/visibility",{enabled})).enabled);
+   $("chatNotice").textContent="Saved. Open pages update within 30 seconds.";
+ }finally{toggle.disabled=false}
+});
+async function updateChatKey(body){
+ $("chatSecret").value="";
+ $("chatSave").disabled=$("chatRemove").disabled=true;
+ $("chatKeyStatus").textContent=body.key?"Checking with OpenRouter…":"Removing…";
+ try{
+   showChatKey((await api("team/chat/key",body)).configured);
+   $("chatKeyStatus").textContent=body.key?"Key verified and saved":"Key removed · local answers only";
+ }catch(e){
+   $("chatKeyStatus").textContent=messages[e.message]||"Unable to confirm. Refresh to check.";
+   throw e
+ }finally{$("chatSave").disabled=$("chatRemove").disabled=false}
+}
+$("chatSave").onclick=()=>work(()=>updateChatKey({key:$("chatSecret").value.trim()}));
+$("chatRemove").onclick=()=>work(async()=>{
+ if(confirm("Remove the OpenRouter key and use only local answers?"))await updateChatKey({action:"remove"});
+});

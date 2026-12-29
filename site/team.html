@@ -29,6 +29,7 @@
 <button class="line small" data-section="volunteers" data-need="roster">Volunteers</button>
 <button class="line small" data-section="release" data-need="export">Export dataset</button>
 <a class="line small" data-need="export" href="/team/lab/" target="_blank" rel="noopener noreferrer" hidden>Speech Lab ↗</a>
+<button class="line small" data-section="chatSettings" data-need="chat" hidden>Ask Zomi</button>
 <button class="line small" data-section="staff" data-need="manage">Team access</button>
 <button class="line small" data-section="activity" data-need="manage">Activity log</button>
 </div>
@@ -37,6 +38,28 @@
 <p>Create your owner account to invite team members, assign roles and track activity by name. Have the one-time code from the VM upgrade ready.</p></div>
 <button class="primary small" id="createOwner" aria-haspopup="dialog">Create owner account</button>
 </aside>
+<section id="chatSettings" hidden>
+<h2>Ask Zomi settings</h2>
+<div class="columns equal">
+<div class="block chatCard">
+<h3>Public chat</h3>
+<p>Show Ask Zomi to visitors and signed-in volunteers. Turning it off also blocks new chat requests.</p>
+<button class="line" type="button" id="chatToggle" role="switch" aria-checked="false" disabled>Checking…</button>
+<p id="chatNotice" role="status"></p>
+</div>
+<div class="block chatCard">
+<h3>OpenRouter fallback</h3>
+<p id="chatKeyStatus" role="status">Checking…</p>
+<label for="chatSecret">New OpenRouter API key</label>
+<input type="password" id="chatSecret" autocomplete="new-password" spellcheck="false" maxlength="486" placeholder="sk-or-…" autocapitalize="none">
+<div class="buttons">
+<button class="primary small" type="button" id="chatSave">Verify and save</button>
+<button class="line small" type="button" id="chatRemove" hidden>Remove key</button>
+</div>
+<p>Saving replaces the current key after verification. Removing the key keeps local Ollama available. Revoke old keys separately in OpenRouter.</p>
+</div>
+</div>
+</section>
 <section id="staff" hidden>
 <div class="spread teamHeading"><div><h2>Team access</h2>
 <p class="explanation">Give each person a separate account. Role changes and suspensions end their sessions.</p></div>

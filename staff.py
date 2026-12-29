@@ -13,8 +13,8 @@ from fastapi import HTTPException
 import accounts
 
 PERMISSIONS = {
-    "owner": ("review", "words", "roster", "export", "manage"),
-    "admin": ("review", "words", "roster", "export"),
+    "owner": ("review", "words", "roster", "export", "manage", "chat"),
+    "admin": ("review", "words", "roster", "export", "chat"),
     "editor": ("words",),
     "reviewer": ("review",),
 }
