@@ -30,6 +30,10 @@ if [[ ! "$domain" =~ ^[a-zA-Z0-9.-]+$ ]]; then
 fi
 # Build first while the old application is still running.
 compose build app speech lab
+compose pull --policy missing ollama
+if ! compose run --rm --no-deps guide-download; then
+    echo "Model download failed. The culture guide will use keyword matching. Retry with docker compose run --rm guide-download." >&2
+fi
 directory="$HOME/zomi-private-backups"
 mkdir -p "$directory"
 partial="$(mktemp "$directory/speech-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")"
