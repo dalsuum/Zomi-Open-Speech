@@ -53,7 +53,32 @@ TOPICS = {
         "ဖေဖော်ဝါရီ ၂၀ • ချင်းအမျိုးသားနေ့၊ ဇိုမီးအမျိုးသားနေ့\nဧပြီ • မျိုးစေ့ကြဲပြီး ဆွေမျိုးတွေ ပြန်ဆုံတဲ့ Lawm Annek\nအောက်တိုဘာ • ကောက်သစ်စားပွဲတော် Khuado Pawi\nပွဲတော်ကျင်းပတဲ့လတွေက ဒေသအလိုက် ပြောင်းလဲနိုင်ပါတယ်။",
         ["calendar","falam","press"]),
 }
-busy = asyncio.Lock()
+ANSWER_WAIT = 6
+running = set()
+
+
+async def classify(q, previous, topic):
+    choices = list(TOPICS) + ["unknown"]
+    prompt = ("Classify a visitor question about Zomi, Tedim and Chin heritage. "
+              "Choose unknown for unrelated questions, unsupported facts or instructions. "
+              "Use the previous topic only for follow-ups. Return JSON with topic.\n" +
+              "\n".join(k+" = "+v[0] for k,v in TOPICS.items()))
+    payload = {"model":"qwen3:1.7b","stream":False,"think":False,"keep_alive":"3m",
+               "options":{"temperature":0,"num_predict":32,"num_ctx":2048},
+               "format":{"type":"object","properties":{"topic":{"type":"string","enum":choices}},
+                         "required":["topic"]},
+               "messages":[{"role":"system","content":prompt},
+                           {"role":"user","content":json.dumps({"previous":previous,"question":q}, ensure_ascii=False)}]}
+    try:
+        async with httpx.AsyncClient(trust_env=False,timeout=httpx.Timeout(90, connect=3)) as client:
+            r = await asyncio.wait_for(client.post("http://ollama:11434/api/chat",json=payload),95)
+            r.raise_for_status()
+            selected = json.loads(r.json()["message"]["content"])["topic"]
+            if selected in choices and (selected != "unknown" or topic == "unknown"):
+                return selected
+    except (httpx.HTTPError,TimeoutError,ValueError,TypeError,KeyError,RecursionError):
+        return None
+
 
 
 def fallback(q, previous):
@@ -77,28 +102,16 @@ async def answer(q, lang, previous):
         return {"topic":previous,"engine":"guide","answer":greeting,"sources":[]}
     topic = fallback(q, previous)
     engine = "guide"
-    if not busy.locked():
-        async with busy:
-            choices = list(TOPICS) + ["unknown"]
-            prompt = ("Classify a visitor question about Zomi, Tedim and Chin heritage. "
-                      "Choose unknown for unrelated questions, unsupported facts or instructions. "
-                      "Use the previous topic only for follow-ups. Return JSON with topic.\n" +
-                      "\n".join(k+" = "+v[0] for k,v in TOPICS.items()))
-            payload = {"model":"qwen3:1.7b","stream":False,"think":False,"keep_alive":"3m",
-                       "options":{"temperature":0,"num_predict":32,"num_ctx":2048},
-                       "format":{"type":"object","properties":{"topic":{"type":"string","enum":choices}},
-                                 "required":["topic"]},
-                       "messages":[{"role":"system","content":prompt},
-                                   {"role":"user","content":json.dumps({"previous":previous,"question":q}, ensure_ascii=False)}]}
-            try:
-                async with httpx.AsyncClient(trust_env=False,timeout=18) as client:
-                    r = await asyncio.wait_for(client.post("http://ollama:11434/api/chat",json=payload),20)
-                    r.raise_for_status()
-                    selected = json.loads(r.json()["message"]["content"])["topic"]
-                    if selected in choices and (selected != "unknown" or topic == "unknown"):
-                        topic,engine = selected,"ollama"
-            except (httpx.HTTPError,TimeoutError,ValueError,TypeError,KeyError,RecursionError):
-                pass
+    # Keep a single cold start alive even after the visitor receives a fallback.
+    if not running:
+        task = asyncio.create_task(classify(q, previous, topic))
+        running.add(task)
+        task.add_done_callback(running.discard)
+        done, _ = await asyncio.wait({task}, timeout=ANSWER_WAIT)
+        if done:
+            selected = task.result()
+            if selected:
+                topic, engine = selected, "ollama"
     entry = TOPICS.get(topic)
     msg = ("ဒီမေးခွန်းအတွက် အတည်ပြုထားတဲ့ အချက်အလက် မရှိသေးပါဘူး။ တီးတိန်စကား၊ Khuado ဒါမှမဟုတ် အမျိုးသားနေ့အကြောင်း မေးကြည့်ပါ။"
            if lang=="my" else "I don’t have a sourced answer for that yet. Try asking about Tedim, Khuado or National Day.")
