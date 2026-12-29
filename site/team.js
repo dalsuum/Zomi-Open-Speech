@@ -10,7 +10,7 @@ const messages={login:"Check your sign-in details and try again.",admin:"Your ro
 let revealPrompt=null;
 function can(permission){return model?.permissions?.includes(permission)}
 function loginForm(){
- $("chatSecret").value="";resetStaffUI();delete document.body.dataset.member;
+ $("chatSecret").value="";clearWord();$("dictRows").replaceChildren();resetStaffUI();delete document.body.dataset.member;
  closeModal();
  $("hear").pause();$("hear").removeAttribute("src");$("hear").load();$("password").value="";
  $("panel").hidden=$("logout").hidden=true;$("login").hidden=$("back").hidden=false;
@@ -279,6 +279,7 @@ async function loadChatSettings(){
  $("chatNotice").textContent="";$("chatToggle").disabled=true;
  $("chatKeyStatus").textContent="Checking…";$("chatRemove").hidden=true;
  showChatSwitch((await api("culture/status")).enabled);
+ await findWords();
  try{showChatKey((await api("team/chat/key")).configured)}
  catch(e){$("chatKeyStatus").textContent="Key status unavailable";throw e}
 }
@@ -306,3 +307,35 @@ $("chatSave").onclick=()=>work(()=>updateChatKey({key:$("chatSecret").value.trim
 $("chatRemove").onclick=()=>work(async()=>{
  if(confirm("Remove the OpenRouter key and use only local answers?"))await updateChatKey({action:"remove"});
 });
+
+messages.wordChanged="This entry changed. Search again before editing.";
+let editingWord=null;
+function clearWord(){
+ editingWord=null;$("dictEdit").reset();$("dictDelete").hidden=true;$("dictSave").textContent="Add translation";
+}
+async function findWords(){
+ const data=await api("team/chat/words?q="+encodeURIComponent($("dictQuery").value));
+ $("dictRows").replaceChildren();
+ $("dictCount").textContent=data.more?"First 100 results. Narrow your search.":data.words.length+" entries";
+ for(const entry of data.words){
+   const row=document.createElement("div"),label=document.createElement("span"),edit=document.createElement("button");
+   row.className="spread listrow";label.textContent=[entry.tedim,entry.en,entry.my].filter(Boolean).join(" · ");
+   edit.type="button";edit.textContent="Edit";edit.className="line small";
+   edit.onclick=()=>{
+     editingWord={id:entry.id,version:entry.version};
+     $("dictEn").value=entry.en;$("dictMy").value=entry.my;$("dictTedim").value=entry.tedim;
+     $("dictDelete").hidden=false;$("dictSave").textContent="Save changes";$("dictEn").focus()
+   };
+   row.append(label,edit);$("dictRows").append(row)
+ }
+}
+$("dictFind").onsubmit=e=>{e.preventDefault();work(findWords)};
+$("dictClear").onclick=clearWord;
+async function publishWord(remove){
+ const data={...editingWord,remove,en:$("dictEn").value,my:$("dictMy").value,tedim:$("dictTedim").value};
+ if(!remove&&!data.en.trim()&&!data.my.trim()){notify("Add an English or Burmese meaning.");return}
+ await api("team/chat/words",data);
+ clearWord();$("dictQuery").value="";await findWords();notify(remove?"Translation deleted.":"Translation saved.",true)
+}
+$("dictEdit").onsubmit=e=>{e.preventDefault();work(()=>publishWord(false))};
+$("dictDelete").onclick=()=>{if(editingWord&&confirm("Delete this public translation?"))work(()=>publishWord(true))};

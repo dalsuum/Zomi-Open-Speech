@@ -71,7 +71,7 @@ form.onsubmit=async e=>{
    if(!r.ok)throw Error();
    const data=await r.json();previous=data.topic;reply.textContent=data.answer;
    history=[question,data.answer.slice(0,750)];
-   const links=el("small",({ollama:"Local · Ollama",openrouter:"OpenRouter",phrase:"Phrase guide",guide:"Topic guide"})[data.engine]);
+   const links=el("small",({dictionary:my?"တီးတိန် အဘိဓာန်":"Tedim dictionary",ollama:"Local · Ollama",openrouter:"OpenRouter",phrase:"Phrase guide",guide:"Topic guide"})[data.engine]);
    if(data.sources.length)links.append(my?" · ဆက်ဖတ်ရန်":" · Related reading");
    for(const [label,url] of data.sources){
      const a=el("a",label);a.href=url;a.target="_blank";a.rel="noopener noreferrer";links.append(" · ",a)

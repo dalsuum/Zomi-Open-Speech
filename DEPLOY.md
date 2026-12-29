@@ -207,3 +207,7 @@ Verify with a new question such as “What is a subnet mask?” Look for Local �
 ### Wikipedia context
 
 The upgrade fetches five fixed English Wikipedia introductions on the VM. The public guide reads only article names, revision IDs and matching terms from a reviewed vocabulary. It uses these as background for reference notes, not as proof of every statement. The Wikipedia refresh never sends visitor queries. A failure preserves the last snapshot. To refresh manually run `python3 wiki_refs.py` from the checkout as the deployment user. The next question uses the updated snapshot. When no cache is available the guide uses its published sources. The app and model remain on private networks.
+
+### Tedim dictionary
+
+Owner and Admin can add, edit, search and delete public translations under Team → Ask Zomi. Use / between equivalent terms. Changes are immediate and stored in the community SQLite backup. Matching a whole entry bypasses both models. Unmatched questions continue to Ollama and optional OpenRouter. Review translations with speakers before publishing. The initial terms use selected grammar glosses from dalsuum/zolai-dictionary and linked meal references. No verse alignments are imported.
