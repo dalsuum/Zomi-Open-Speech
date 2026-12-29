@@ -28,6 +28,9 @@ if [[ ! "$domain" =~ ^[a-zA-Z0-9.-]+$ ]]; then
     echo "Check DOMAIN in .env." >&2
     exit 1
 fi
+mkdir -p guide-cache
+chmod 755 guide-cache
+python3 wiki_refs.py || echo "Wikipedia refresh unavailable. Keeping existing references." >&2
 # Build first while the old application is still running.
 compose build app speech lab
 compose pull --policy missing ollama

@@ -23,3 +23,5 @@ node_modules/
 *.safetensors
 *.onnx
 *.ckpt
+
+/guide-cache/

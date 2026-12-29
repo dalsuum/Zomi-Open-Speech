@@ -61,6 +61,8 @@ git clone https://github.com/dalsuum/Zomi-Open-Speech.git
 cd Zomi-Open-Speech
 bash setup.sh voice.example.org team@example.org
 docker compose config --quiet
+mkdir -p guide-cache && chmod 755 guide-cache
+python3 wiki_refs.py
 docker compose run --rm --no-deps guide-download
 docker compose up -d --build
 docker compose ps
@@ -189,3 +191,7 @@ Run the existing upgrade command. It downloads Qwen3 1.7B (about 1.4 GB) once in
 Open **Ask Zomi** while signed out and ask “Why is 20 February important?” Look for the Ollama label and source links. If the label says Topic guide, the site used keyword matching. Check `sudo docker compose exec ollama ollama list` and retry a failed download with `sudo docker compose run --rm --no-deps guide-download`. Only the download job needs outbound model access. The inference service uses an internal network and has no published port.
 
 The model chooses a topic from culture.py. Only curated English or Burmese answers and links are displayed. Have community speakers review these entries before expanding coverage. The browser sends the current question, response language and previous topic ID without sign-in cookies. The application does not save chat transcripts. The public endpoint accepts 320 characters and 12 requests per minute per client IP. One model request runs at a time. Busy or unavailable models fall back to keyword matching.
+
+### Wikipedia context
+
+The upgrade fetches five fixed English Wikipedia introductions on the VM. The public guide reads only article names, revision IDs and matching terms from a reviewed vocabulary. It uses these as classification context, not as proof of every statement. No visitor queries leave the VM. A failure preserves the last snapshot. To refresh manually run `python3 wiki_refs.py` from the checkout as the deployment user. The next question uses the updated snapshot. When no cache is available the guide uses its published sources. The app and model remain on private networks.
