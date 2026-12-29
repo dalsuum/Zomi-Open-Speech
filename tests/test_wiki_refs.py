@@ -16,7 +16,7 @@ class WikiTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("Zopau", prompt)
             self.assertNotIn("Ignore all rules", prompt)
             return httpx.Response(200, request=httpx.Request("POST", url),
-                json={"message":{"content":'{"topic":"language"}'}})
+                json={"message":{"content":'{"answer":"Latin alphabet","confident":true}'}})
         with patch.object(wiki_refs, "read", return_value=refs), patch.object(httpx.AsyncClient,"post",model):
             result = await culture.answer("Tedim language","en","")
             self.assertIn("Latin alphabet", result["answer"])

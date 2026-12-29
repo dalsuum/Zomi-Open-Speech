@@ -15,7 +15,7 @@ class Warmup(unittest.IsolatedAsyncioTestCase):
             calls.append(url)
             await release.wait()
             return httpx.Response(200, request=httpx.Request("POST", url),
-                                  json={"message":{"content":'{"topic":"identity"}'}})
+                                  json={"message":{"content":'{"answer":"Zomi","confident":true}'}})
 
         with patch.object(httpx.AsyncClient, "post", slow), patch.object(culture, "ANSWER_WAIT", 0.1):
             first = await culture.answer("Who are the Zomi?", "en", "")

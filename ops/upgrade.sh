@@ -32,7 +32,7 @@ mkdir -p guide-cache
 chmod 755 guide-cache
 python3 wiki_refs.py || echo "Wikipedia refresh unavailable. Keeping existing references." >&2
 # Build first while the old application is still running.
-compose build app speech lab
+compose build app speech lab guide-relay
 compose pull --policy missing ollama
 if ! compose run --rm --no-deps guide-download; then
     echo "Model download failed. The culture guide will use keyword matching. Retry with docker compose run --rm guide-download." >&2

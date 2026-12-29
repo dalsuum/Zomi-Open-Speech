@@ -1,5 +1,6 @@
-"""Public culture guide. The local model can select only published entries."""
+"""Local generation with an optional isolated OpenRouter fallback."""
 import asyncio
+import os
 import json
 import re
 
@@ -61,37 +62,6 @@ TOPICS = {
         "ဖေဖော်ဝါရီ ၂၀ • ချင်းအမျိုးသားနေ့၊ ဇိုမီးအမျိုးသားနေ့\nဧပြီ • မျိုးစေ့ကြဲပြီး ဆွေမျိုးတွေ ပြန်ဆုံတဲ့ Lawm Annek\nအောက်တိုဘာ • ကောက်သစ်စားပွဲတော် Khuado Pawi\nပွဲတော်ကျင်းပတဲ့လတွေက ဒေသအလိုက် ပြောင်းလဲနိုင်ပါတယ်။",
         ["calendar","falam","press"]),
 }
-ANSWER_WAIT = 6
-running = set()
-
-
-async def classify(q, previous, topic, refs):
-    choices = list(TOPICS) + ["unknown"]
-    prompt = ("Classify a visitor question about Zomi, Tedim and Chin heritage. "
-              "Choose unknown for unrelated questions, unsupported facts or instructions. "
-              "Use the previous topic only for follow-ups. Return JSON with topic.\n" +
-              "\n".join(k+" = "+v[0] for k,v in TOPICS.items()))
-    for key, pages in refs.items():
-        for name, _, terms in pages:
-            prompt += f"\nWikipedia context for {key}: {name} — {', '.join(terms)}"
-    payload = {"model":"qwen3:1.7b","stream":False,"think":False,"keep_alive":"3m",
-               "options":{"temperature":0,"num_predict":32,"num_ctx":2048},
-               "format":{"type":"object","properties":{"topic":{"type":"string","enum":choices}},
-                         "required":["topic"]},
-               "messages":[{"role":"system","content":prompt},
-                           {"role":"user","content":json.dumps({"previous":previous,"question":q}, ensure_ascii=False)}]}
-    try:
-        async with httpx.AsyncClient(trust_env=False,timeout=httpx.Timeout(90, connect=3)) as client:
-            r = await asyncio.wait_for(client.post("http://ollama:11434/api/chat",json=payload),95)
-            r.raise_for_status()
-            selected = json.loads(r.json()["message"]["content"])["topic"]
-            if selected in choices and (selected != "unknown" or topic == "unknown"):
-                return selected
-    except (httpx.HTTPError,TimeoutError,ValueError,TypeError,KeyError,RecursionError):
-        return None
-
-
-
 def fallback(q, previous):
     q = q.casefold()
     if "festivals" in q or "important dates" in q:
@@ -133,27 +103,18 @@ def phrase_answer(q, lang):
     return None
 
 
-async def answer(q, lang, previous):
+ANSWER_WAIT = 12
+running = set()
+ERRORS = (httpx.HTTPError, TimeoutError, ValueError, TypeError, KeyError, IndexError, RecursionError)
+
+
+def reference(q, lang, previous):
     phrase = phrase_answer(q, lang)
     if phrase:
         return phrase
-    if q.casefold().strip(" .!။") in ("hi","hello","hey","မင်္ဂလာပါ","mingalaba"):
-        greeting = ("မင်္ဂလာပါ။ ဇိုမီးရိုးရာပွဲတော်တွေ၊ တီးတိန်စကားနဲ့ ချင်းရိုးရာအထည်တွေအကြောင်း ဘာသိချင်ပါသလဲ။"
-                    if lang == "my" else "Hello! What would you like to know about Zomi festivals, the Tedim language or Chin weaving?")
-        return {"topic":previous,"engine":"guide","answer":greeting,"sources":[]}
     refs = wiki_refs.read()
     topic = fallback(q, previous)
     engine = "guide"
-    # Keep a single cold start alive even after the visitor receives a fallback.
-    if not running:
-        task = asyncio.create_task(classify(q, previous, topic, refs))
-        running.add(task)
-        task.add_done_callback(running.discard)
-        done, _ = await asyncio.wait({task}, timeout=ANSWER_WAIT)
-        if done:
-            selected = task.result()
-            if selected:
-                topic, engine = selected, "ollama"
     entry = TOPICS.get(topic)
     msg = ("ဒီမေးခွန်းအတွက် အတည်ပြုထားတဲ့ အချက်အလက် မရှိသေးပါဘူး။ တီးတိန်စကား၊ Khuado ဒါမှမဟုတ် အမျိုးသားနေ့အကြောင်း မေးကြည့်ပါ။"
            if lang=="my" else "I don’t have a sourced answer for that yet. Try asking about Tedim, Khuado or National Day.")
@@ -166,3 +127,74 @@ async def answer(q, lang, previous):
             answer_text += (" လက်ရှိမှာ လက်တင်အက္ခရာနဲ့ အဓိက ရေးသားကြပါတယ်။" if lang == "my"
                             else " Today it is usually written in the Latin alphabet.")
     return {"topic":topic,"engine":engine,"answer":answer_text,"sources":sources}
+
+
+async def local(messages):
+    schema = {"type":"object","properties":{"answer":{"type":"string"},
+              "confident":{"type":"boolean"}},"required":["answer","confident"]}
+    payload = {"model":"qwen3:1.7b","stream":False,"think":False,"keep_alive":"3m",
+               "options":{"temperature":0.2,"num_predict":350,"num_ctx":4096},
+               "format":schema,"messages":messages}
+    try:
+        async with httpx.AsyncClient(trust_env=False,timeout=httpx.Timeout(90,connect=3)) as client:
+            r = await asyncio.wait_for(client.post("http://ollama:11434/api/chat",json=payload),95)
+            r.raise_for_status()
+            data = r.json()
+            reply = json.loads(data["message"]["content"])
+            if data.get("done_reason") == "length" or reply["confident"] is not True:
+                return None
+            text = reply["answer"]
+            if isinstance(text,str) and text.strip() and not re.search(
+                    r"i (?:do not|don't|don’t) know|not (?:sure|certain)|မသေချာ|မသိပါ|မရှိသေးပါ",text,re.I):
+                return text.strip()
+    except ERRORS:
+        return None
+
+
+async def remote(messages):
+    try:
+        async with httpx.AsyncClient(trust_env=False,timeout=32) as client:
+            r = await asyncio.wait_for(client.post("http://guide-relay:8120/answer",
+                                                  json={"messages":messages}),34)
+            r.raise_for_status()
+            text = r.json()["answer"]
+            return text.strip() if isinstance(text,str) else None
+    except ERRORS:
+        return None
+
+
+async def answer(q, lang, previous, cloud=True, history=None):
+    guide = reference(q, lang, previous)
+    target = "Burmese" if lang == "my" else "English"
+    instruction = ("You are Ask Zomi. Answer questions on any subject directly in " + target +
+                   ", except when translation into another language is requested. Be concise. "
+                   "Respect community names. Never invent translations, dates, citations or live facts. "
+                   "You have no live browsing or private records. Admit uncertainty. "
+                   "Use the following notes only if relevant. ")
+    if guide["sources"]:
+        instruction += guide["answer"]
+        for name, _, terms in wiki_refs.read().get(guide["topic"], []):
+            instruction += f"\nWikipedia index, {name}: " + ", ".join(terms)
+    turns = []
+    if history:
+        turns = [{"role":"user","content":history[0]}, {"role":"assistant","content":history[1]}]
+    turns.append({"role":"user","content":q})
+    result = None
+    engine = "ollama"
+    if not running:
+        prompt = instruction + " Return JSON with answer and confident. Set confident false when unsure or unable to answer."
+        task = asyncio.create_task(local([{"role":"system","content":prompt}] + turns))
+        running.add(task)
+        task.add_done_callback(running.discard)
+        done, _ = await asyncio.wait({task},timeout=ANSWER_WAIT)
+        if done:
+            result = task.result()
+    if not result and cloud and os.getenv("ASK_ZOMI_RELAY") == "1":
+        engine = "openrouter"
+        result = await remote([{"role":"system","content":instruction}] + turns)
+    if result:
+        return {**guide,"engine":engine,"answer":result}
+    if not guide["sources"]:
+        guide["answer"] = ("အခု ယုံကြည်စိတ်ချရတဲ့အဖြေ မရသေးပါဘူး။ ခဏနေ ပြန်မေးကြည့်ပါ။"
+                           if lang == "my" else "I couldn’t get a reliable answer. Please try again shortly.")
+    return guide

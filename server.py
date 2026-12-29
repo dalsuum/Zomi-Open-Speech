@@ -416,13 +416,17 @@ async def culture_question(req: Request):
     import culture
     if not allow(req, "culture", 12):
         fail("rate", 429)
-    data = await fields(req, 2048)
+    data = await fields(req, 8192)
     q, lang, previous = (data.get("question"), data.get("lang","en"), data.get("previous",""))
     if not isinstance(q,str) or not 1 <= len(q.strip()) <= 320 or lang not in ("en","my"):
         fail("input")
     if not isinstance(previous,str) or previous not in culture.TOPICS:
         previous = ""
-    return await culture.answer(q.strip(),lang,previous)
+    history = data.get("history")
+    if history is not None and (not isinstance(history,list) or len(history)!=2 or
+            not all(isinstance(x,str) and len(x)<=800 for x in history)):
+        fail("input")
+    return await culture.answer(q.strip(),lang,previous,cloud=data.get("cloud") is True,history=history)
 
 
 def cookie(res, name, secret, age=365*86400):

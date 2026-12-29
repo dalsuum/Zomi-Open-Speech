@@ -16,7 +16,7 @@ class CultureTests(unittest.TestCase):
             self.assertEqual(url,"http://ollama:11434/api/chat")
             self.assertFalse(json["stream"])
             return httpx.Response(200,request=httpx.Request("POST",url),
-                json={"message":{"content":'{"topic":"national"}'}})
+                json={"message":{"content":'{"answer":"20 February 1948","confident":true}'}})
         with patch.object(httpx.AsyncClient,"post",model):
             data = c.post("/api/culture",json={"question":"Why 20 February?"}).json()
             self.assertEqual(data["engine"],"ollama")

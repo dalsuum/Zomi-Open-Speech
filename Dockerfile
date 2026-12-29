@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-no
 WORKDIR /srv
 COPY requirements.txt .
 RUN python -m pip install --no-cache-dir -r requirements.txt
-COPY wiki_refs.py culture.py server.py accounts.py staff.py retention.py audio_io.py prompts.py prompts.csv certificates.py certificate_pdf.py ./
+COPY guide_relay.py wiki_refs.py culture.py server.py accounts.py staff.py retention.py audio_io.py prompts.py prompts.csv certificates.py certificate_pdf.py ./
 RUN python -c "from certificate_pdf import render; assert render(dict(name='Myanmar မြန်မာ',issued=0,words=1,serial='TEST')).startswith(b'%PDF')"
 COPY site ./site
 COPY Zomi-Speech-Lab/frontend/index.html Zomi-Speech-Lab/frontend/app.js Zomi-Speech-Lab/frontend/style.css ./Zomi-Speech-Lab/frontend/

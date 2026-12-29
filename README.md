@@ -1,6 +1,6 @@
 # Zomi Open Speech
 
-**Ask Zomi** is a public English and Burmese guide to Zomi, Tedim and Chin heritage. Visitors can ask about festivals, dates, textiles and language without an account. Local Ollama matches questions to [sourced entries](culture.py). See [deployment](DEPLOY.md#public-culture-guide).
+**Ask Zomi** answers open-ended questions in Burmese and English without sign-in. Ollama generates answers locally. Visitors can allow an optional OpenRouter fallback. [Configure the assistant](DEPLOY.md#public-culture-guide).
 
 **[Voice Studio](https://voice.suum.info/#voice-studio)** runs in the same page as the volunteer dashboard. Choose Text to Speech for Tedim and Burmese playback, Speech to Text for editable Tedim transcripts, or Recordings for published samples. Studio audio is processed by the speech worker and is separate from volunteer submissions. See [deployment and resource requirements](DEPLOY.md#voice-studio).
 
