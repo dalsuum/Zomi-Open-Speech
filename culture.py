@@ -106,7 +106,37 @@ def fallback(q, previous):
     return "unknown"
 
 
+# Direct phrase requests should not be routed to the language overview.
+GREETINGS = ("Tedim greetings", "https://users.elite.net/runner/jennifers/Greetings%20C.htm")
+TONGDOT = ("TongDot · Tedim", "https://www.tongdot.com/site/page?view=phrases")
+PHRASES = [
+    (("နေကောင်းလား","နေကောင်းပါသလား","နေကောင်းရဲ့လား","howareyou","nadammaw","nadamhia"),
+     "How are you? → Na dam maw? or Na dam hia?\nReply: Ka dam. (I’m well.)",
+     "“နေကောင်းလား” ကို တီးတိန်လို “Na dam maw?” ဒါမှမဟုတ် “Na dam hia?” လို့ မေးနိုင်ပါတယ်။\n“နေကောင်းပါတယ်” ဆိုရင် “Ka dam.” လို့ ပြန်ဖြေနိုင်ပါတယ်။", GREETINGS),
+    (("နေကောင်းပါတယ်","နေကောင်းတယ်","imfine","imwell","kadam"), "I’m well. → Ka dam.", "နေကောင်းပါတယ် → Ka dam.", GREETINGS),
+    (("ကျေးဇူးတင်","thankyou","thanks","lungdam"), "Thank you. → Lungdam.", "ကျေးဇူးတင်ပါတယ် → Lungdam.", TONGDOT),
+    (("နာမည်ဘယ်လိုခေါ်","နာမည်ဘာလဲ","whatisyourname","whatsyourname"),
+     "What is your name? → Na min bang ci ki sam?", "နာမည်ဘယ်လိုခေါ်လဲ → Na min bang ci ki sam?", TONGDOT),
+    (("goodmorning","မင်္ဂလာနံနက်ခင်း","မင်္ဂလာမနက်ခင်း","zingpha"),
+     "Good morning! → Zingpha!", "မင်္ဂလာနံနက်ခင်းပါ → Zingpha!", GREETINGS),
+]
+
+
+def phrase_answer(q, lang):
+    text = re.sub(r"""[\s\u200b“”‘’"'?!.,။၊]""", "", q.casefold())
+    text = re.sub(r"(?:teddim|tediim|tedim|tiddim|zomi|zopau|တီးတိန်|တီတိန်)(?:စကားနဲ့)?", "", text)
+    for aliases, en, my, source in PHRASES:
+        for phrase in aliases:
+            if text in (phrase, phrase+"in", phrase+"လို", "လို"+phrase) or (phrase in text and any(hint in text for hint in
+                    ("ဘယ်လို","ဘယ်လို့","ဘာသာပြန်","အဓိပ္ပာယ်","ဆိုတာ","ကိုလို","howdo","howto","howcan","translate","mean","inenglish","inburmese"))):
+                return {"topic":"phrase","engine":"phrase","answer":my if lang=="my" else en,"sources":[source]}
+    return None
+
+
 async def answer(q, lang, previous):
+    phrase = phrase_answer(q, lang)
+    if phrase:
+        return phrase
     if q.casefold().strip(" .!။") in ("hi","hello","hey","မင်္ဂလာပါ","mingalaba"):
         greeting = ("မင်္ဂလာပါ။ ဇိုမီးရိုးရာပွဲတော်တွေ၊ တီးတိန်စကားနဲ့ ချင်းရိုးရာအထည်တွေအကြောင်း ဘာသိချင်ပါသလဲ။"
                     if lang == "my" else "Hello! What would you like to know about Zomi festivals, the Tedim language or Chin weaving?")

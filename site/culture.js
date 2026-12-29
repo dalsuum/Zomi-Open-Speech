@@ -43,7 +43,7 @@ form.onsubmit=async e=>{
    if(r.status===429){reply.textContent=my?"တစ်မိနစ်နောက် ထပ်မေးပါ။":"Please try again in a minute.";return}
    if(!r.ok)throw Error();
    const data=await r.json();previous=data.topic;reply.textContent=data.answer;
-   const links=el("small",data.engine==="ollama"?(my?"Ollama ဖြင့် ခေါင်းစဉ်ရွေးထားသည်":"Topic matched by Ollama"):"Topic guide");
+   const links=el("small",data.engine==="phrase"?(my?"စကားပြောလမ်းညွှန်":"Phrase guide"):data.engine==="ollama"?(my?"Ollama ဖြင့် ခေါင်းစဉ်ရွေးထားသည်":"Topic matched by Ollama"):"Topic guide");
    for(const [label,url] of data.sources){
      const a=el("a",label);a.href=url;a.target="_blank";a.rel="noopener noreferrer";links.append(" · ",a)
    }
