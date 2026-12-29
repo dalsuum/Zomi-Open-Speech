@@ -280,6 +280,10 @@ async function loadChatSettings(){
  $("chatKeyStatus").textContent="Checking…";$("chatRemove").hidden=true;
  showChatSwitch((await api("culture/status")).enabled);
  await findWords();
+ $("routerModel").value="";
+ $("modelStatus").textContent="Checking model…";
+ try{displayModel(await api("team/chat/model"))}
+ catch(e){$("modelStatus").textContent="Could not load the current model.";if(e.status===401)throw e}
  try{showChatKey((await api("team/chat/key")).configured)}
  catch(e){$("chatKeyStatus").textContent="Key status unavailable";throw e}
 }
@@ -339,3 +343,27 @@ async function publishWord(remove){
 }
 $("dictEdit").onsubmit=e=>{e.preventDefault();work(()=>publishWord(false))};
 $("dictDelete").onclick=()=>{if(editingWord&&confirm("Delete this public translation?"))work(()=>publishWord(true))};
+
+messages.invalidModel="Model ID not found. Copy the exact provider/model ID from OpenRouter.";
+messages.modelUnavailable="Could not verify the model. Refresh to check the current setting.";
+function displayModel(data){
+ $("routerModel").value=data.model;
+ $("modelStatus").textContent="Current model: "+data.model;
+}
+function saveRouterModel(model){
+ if(!model)return;
+ if(model!=="openrouter/free"&&!confirm("Use "+model+" for OpenRouter fallback? Visitor requests may spend credits."))return;
+ work(async()=>{
+   $("modelSave").disabled=$("modelFree").disabled=$("routerModel").disabled=true;
+   $("modelStatus").textContent="Verifying model…";
+   try{
+     displayModel(await api("team/chat/model",{model}));
+     notify("Model saved. The next fallback will use it.",true)
+   }catch(e){
+     $("modelStatus").textContent=messages[e.message]||messages.modelUnavailable;
+     throw e
+   }finally{$("modelSave").disabled=$("modelFree").disabled=$("routerModel").disabled=false}
+ })
+}
+$("modelForm").onsubmit=e=>{e.preventDefault();saveRouterModel($("routerModel").value.trim())};
+$("modelFree").onclick=()=>saveRouterModel("openrouter/free");

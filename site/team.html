@@ -49,6 +49,14 @@
 </div>
 <div class="block chatCard">
 <h3>OpenRouter fallback</h3>
+<form id="modelForm">
+<label for="routerModel">OpenRouter model ID</label>
+<input id="routerModel" type="text" maxlength="180" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="google/gemini-3.5-flash">
+<p id="modelStatus" role="status"></p>
+<p>Copy the ID from <a href="https://openrouter.ai/models" target="_blank" rel="noopener noreferrer">OpenRouter models</a>. Paid models can use credits for visitor questions. Ollama stays first.</p>
+<div class="buttons"><button class="primary small" id="modelSave">Verify and save model</button>
+<button type="button" class="line small" id="modelFree">Use free router</button></div>
+</form>
 <p id="chatKeyStatus" role="status">Checking…</p>
 <label for="chatSecret">New OpenRouter API key</label>
 <input type="password" id="chatSecret" autocomplete="new-password" spellcheck="false" maxlength="486" placeholder="sk-or-…" autocapitalize="none">
