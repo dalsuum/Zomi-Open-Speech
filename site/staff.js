@@ -25,20 +25,12 @@ function resetStaffUI(){
 }
 function signInMode(mode){
  staffMode=mode;
- const key=mode==="key",join=mode==="activate";
- $("loginTitle").textContent=join?"Activate account":"Team sign in";
+ const key=mode==="key";
  $("loginHint").textContent=key?"Use the current team key until the VM owner sets up personal accounts.":
-   join?"Use the username and one-time code from the owner. Choose your own password of at least 15 characters.":
    "Use your team account to manage the collection. Your activity is recorded under your username.";
  $("usernameField").hidden=$("staffUsername").disabled=key;
- $("inviteField").hidden=$("inviteCode").disabled=$("confirmField").hidden=$("confirmPassword").disabled=!join;
- $("confirmPassword").required=$("inviteCode").required=join;
- $("passwordLabel").textContent=key?"Team access key":join?"New password":"Password";
- $("password").autocomplete=join?"new-password":"current-password";
- $("password").minLength=join?15:1;
- $("password").value=$("inviteCode").value=$("confirmPassword").value="";
- $("signIn").textContent=join?"Activate account":"Sign in";
- $("joinTeam").hidden=key;$("joinTeam").textContent=join?"Back to sign in":"Activate account"
+ $("passwordLabel").textContent=key?"Team access key":"Password";
+ $("password").value="";
 }
 async function showLogin(){
  loginForm();
@@ -49,16 +41,11 @@ async function showLogin(){
 }
 function teamChanged(){try{localStorage.setItem("zomi-team-session",String(Date.now()))}catch{}}
 window.addEventListener("storage",e=>{if(e.key==="zomi-team-session")location.reload()});
-$("joinTeam").onclick=()=>{if(!busy){notify();signInMode(staffMode==="activate"?"personal":"activate")}};
+
 $("login").onsubmit=event=>{
  event.preventDefault();
  work(async()=>{
    const username=$("staffUsername").value.trim(),password=$("password").value;
-   if(staffMode==="activate"){
-     if(password!==$("confirmPassword").value)throw Error("mismatch");
-     await api("team/activate",{username,password,code:$("inviteCode").value.trim()});
-     signInMode("personal");notify("Account activated. Sign in with your new password.",true);$("password").focus();return
-   }
    $("password").value="";
    await api("team/login",staffMode==="key"?{key:password.trim()}:{username,password});
    teamChanged();await reload()
@@ -138,15 +125,22 @@ $("staffPassword").onclick=()=>{
  showStaffDialog("Change password",form)
 };
 function setupCode(username,result){
- const field=el("input"),copy=button("Copy code","line small",async()=>{
-   try{await navigator.clipboard.writeText(field.value);copy.textContent="Copied"}
-   catch{field.select();copy.textContent="Select and copy"}
- });
- field.readOnly=true;field.value=result.code;field.autocomplete="off";field.spellcheck=false;field.setAttribute("aria-label","One-time code");
- field.onclick=()=>field.select();
- showStaffDialog("One-time activation code",
-   el("p","Send @"+username+" this code privately. At "+location.origin+"/team, choose Activate account and enter the username without @."),
-   field,copy,el("p","Shown once. Expires "+when(result.expires)+". If lost, issue a new code from Team access."),
+ const link=location.origin+"/team/activate#"+result.link;
+ function delivery(label,value,action){
+   const field=el("input");
+   field.readOnly=true;field.value=value;field.autocomplete="off";field.spellcheck=false;
+   field.setAttribute("aria-label",label);field.onclick=()=>field.select();
+   const copy=button(action,"line small",async()=>{
+     try{await navigator.clipboard.writeText(value);copy.textContent="Copied"}
+     catch{field.select();copy.textContent="Select and copy"}
+   });
+   return [el("strong",label),field,copy]
+ }
+ showStaffDialog("Invite @"+username,
+   el("p","Send the link and code privately, preferably through separate channels. Both are shown once."),
+   ...delivery("Activation link",link,"Copy link"),
+   ...delivery("One-time code",result.code,"Copy code"),
+   el("p","Valid for one hour. Expires "+new Date(result.expires*1000).toLocaleString()+". Reissuing invalidates both."),
    button("Done","primary",()=>staffDialog.close()))
 }
 function memberForm(member=null){
@@ -174,10 +168,10 @@ function memberForm(member=null){
 $("addStaff").onclick=()=>memberForm();
 function changeMember(m,action){
  if(busy)return;
- const label={disable:"Disable access",enable:"Enable access",reset:m.status==="active"?"Reset password":"Reissue code"}[action];
+ const label={disable:"Disable access",enable:"Enable access",reset:m.status==="active"?"Reset password":"Reissue invitation"}[action];
  const effect={disable:"All sessions and unused codes will be revoked. Activity history stays available.",
    enable:"The account will regain its "+roleLabels[m.role]+" permissions.",
-   reset:"The previous password and code will stop working and all sessions will end. Share the new one-time code privately."};
+   reset:"The previous password and code will stop working and all sessions will end. Send the new link and code privately."};
  const form=el("form");form.append(el("p",m.name+" (@"+m.username+")"),el("p",effect[action]));
  submitStaff(form,label,async()=>{
    const result=await api("team/staff/"+m.id,{action,version:m.version});
@@ -190,7 +184,7 @@ function memberRow(m){
  const row=el("article",null,"personRow"),who=el("div"),state=el("div"),actions=el("div",null,"buttons");
  const last=m.last_login?"Last sign-in "+when(m.last_login):"No sign-in yet";
  who.append(el("h3",m.name),el("p","@"+m.username+" · "+roleLabels[m.role]));
- state.append(el("span",{active:"Active",invited:"Invited",disabled:"Disabled",expired:"Needs code"}[m.status],"teamBadge "+m.status),
+ state.append(el("span",{active:"Active",invited:"Invited",disabled:"Disabled",expired:"Needs invitation"}[m.status],"teamBadge "+m.status),
    el("p",m.status==="invited"?"Expires "+when(m.expires):last));
  actions.append(button("Activity","link",()=>work(async()=>{
    go("activity");$("byMember").value=String(m.id);$("byCategory").value="";await loadEvents()
@@ -198,7 +192,7 @@ function memberRow(m){
  if(m.role!=="owner"){
    if(m.status!=="disabled"){
      actions.append(button("Change role","line small",()=>memberForm(m)));
-     actions.append(button(m.status==="active"?"Reset password":"Reissue code","line small",()=>changeMember(m,"reset")))
+     actions.append(button(m.status==="active"?"Reset password":"Reissue invitation","line small",()=>changeMember(m,"reset")))
    }
    actions.append(button(m.status==="disabled"?"Enable":"Disable","link caution",()=>changeMember(m,m.status==="disabled"?"enable":"disable")))
  }
