@@ -1,11 +1,15 @@
-"""Public culture guide. The local model can select only published entries."""
+"""Local generation with an optional isolated OpenRouter fallback."""
 import asyncio
+import os
 import json
 import re
 
 import httpx
+import wiki_refs
 
 SOURCES = {
+    "tedimwiki": ("Wikipedia · Tedim language", "https://en.wikipedia.org/wiki/Tedim_language"),
+    "townwiki": ("Wikipedia · Tedim", "https://en.wikipedia.org/wiki/Tedim"),
     "language": ("Glottolog", "https://glottolog.org/resource/languoid/id/tedi1235"),
     "tedim": ("Digital Bible Society", "https://arc.dbs.org/data/languages/ctd/"),
     "press": ("Zomi Press", "https://zomipress.com/a-brief-story-of-zomi-khuado-festival/"),
@@ -22,11 +26,16 @@ TOPICS = {
         "Zomi is a name used by communities with roots in places including northwestern Myanmar and northeastern India. Many Tedim speakers identify as Zomi. Chin is a broader name used for a range of communities. People may use more than one name, so it helps to ask which they prefer.",
         "မြန်မာနိုင်ငံ အနောက်မြောက်ပိုင်းနဲ့ အိန္ဒိယနိုင်ငံ အရှေ့မြောက်ပိုင်း အပါအဝင် ဒေသတွေမှာ အခြေချနေထိုင်ခဲ့ကြတဲ့ လူမှုအသိုင်းအဝိုင်းတချို့က ကိုယ့်ကိုယ်ကို ဇိုမီးလို့ ခေါ်ကြပါတယ်။ တီးတိန်စကားပြောသူ အများအပြားလည်း ဇိုမီးလို့ ခံယူကြပါတယ်။ ချင်းဆိုတာ လူမျိုးစု အမျိုးမျိုးကို ခြုံပြီးခေါ်တဲ့ အမည်တစ်ခုပါ။ တစ်ဦးချင်းစီ နှစ်သက်တဲ့ အခေါ်အဝေါ်ကို မေးပြီး သုံးတာကောင်းပါတယ်။",
         ["festival","tedim","cloth"]),
+    "town": ("Tedim town in Chin State, Myanmar",
+        "tedim town|tiddim town|where is tedim|တီးတိန်မြို့|တီတိန်မြို့",
+        "Tedim is a town in Chin State, Myanmar. It is the administrative centre of Tedim Township. The name Tedim is also used for a language.",
+        "တီးတိန်မြို့ဟာ မြန်မာနိုင်ငံ ချင်းပြည်နယ်မှာ တည်ရှိပြီး တီးတိန်မြို့နယ်ရဲ့ အုပ်ချုပ်ရေးရုံးစိုက်ရာမြို့ ဖြစ်ပါတယ်။ တီးတိန်ဆိုတဲ့ အမည်ကို ဘာသာစကားအတွက်လည်း သုံးပါတယ်။",
+        ["townwiki"]),
     "language": ("Tedim / Tediim / Tiddim Chin language and ISO code",
-        "language|tediim|tedim|tiddim|ctd|speak|တီးတိန်|တီတိန်|ဘာသာစကား",
-        "Tedim Chin, also written Tiddim Chin, is a Kuki-Chin language spoken in Myanmar and India. Its language code is ctd. That code identifies the language this site records, not every language spoken by Chin communities.",
-        "တီးတိန်ချင်းစကားကို အင်္ဂလိပ်လို Tedim Chin၊ Tiddim Chin လို့ ရေးကြပါတယ်။ မြန်မာနဲ့ အိန္ဒိယမှာ ပြောဆိုကြတဲ့ ကူကီး-ချင်း ဘာသာစကားအုပ်စုဝင် ဖြစ်ပါတယ်။ ဒီဝက်ဘ်ဆိုက်မှာ အသံဖမ်းယူနေတဲ့ တီးတိန်စကားရဲ့ ဘာသာစကားကုဒ်က ctd ပါ။",
-        ["language","tedim"]),
+        "language|zopau|tedim pau|tediim|tedim|tiddim|ctd|speak|တီးတိန်|တီတိန်|ဘာသာစကား",
+        "Tedim is spoken by many Zomi people in Myanmar and India, including in Chin State and Manipur. You may also see it called Zopau or Tedim Pau. Linguists classify it in the Kuki-Chin group. Glottolog lists it as Tedim Chin (ISO 639-3 code ctd), also spelled Tiddim Chin.",
+        "တီးတိန်စကားကို မြန်မာနိုင်ငံ ချင်းပြည်နယ်နဲ့ အိန္ဒိယနိုင်ငံ မဏိပူရ်ပြည်နယ် အပါအဝင် ဒေသအများအပြားက ဇိုမီးတွေ ပြောကြပါတယ်။ Zopau၊ Tedim Pau လို့လည်း ခေါ်ကြပါတယ်။ ဘာသာဗေဒအရ ကူကီး-ချင်း ဘာသာစကားအုပ်စုဝင် ဖြစ်ပါတယ်။ Glottolog မှာ Tedim Chin (ISO 639-3 ကုဒ် ctd) လို့ ဖော်ပြထားပြီး Tiddim Chin လို့လည်း ရေးကြပါတယ်။",
+        ["language","tedim","tedimwiki"]),
     "national": ("20 February, Zomi Nam Ni, Chin National Day, Falam history",
         "national|nam ni|feb|falam|1948|history|အမျိုးသားနေ့|ဖေဖော်ဝါရီ|ဖလမ်း|သမိုင်း",
         "20 February is observed as Chin National Day and by some communities as Zomi National Day (Zomi Nam Ni). On 20 February 1948, a public gathering in Falam supported a change from hereditary rule to democratic administration. Today, celebrations can include speeches, performances and shared meals.",
@@ -53,14 +62,11 @@ TOPICS = {
         "ဖေဖော်ဝါရီ ၂၀ • ချင်းအမျိုးသားနေ့၊ ဇိုမီးအမျိုးသားနေ့\nဧပြီ • မျိုးစေ့ကြဲပြီး ဆွေမျိုးတွေ ပြန်ဆုံတဲ့ Lawm Annek\nအောက်တိုဘာ • ကောက်သစ်စားပွဲတော် Khuado Pawi\nပွဲတော်ကျင်းပတဲ့လတွေက ဒေသအလိုက် ပြောင်းလဲနိုင်ပါတယ်။",
         ["calendar","falam","press"]),
 }
-busy = asyncio.Lock()
-
-
 def fallback(q, previous):
     q = q.casefold()
     if "festivals" in q or "important dates" in q:
         return "calendar"
-    for name in ("national","khuado","reunion","weaving","calendar","identity","language"):
+    for name in ("town","national","khuado","reunion","weaving","calendar","identity","language"):
         if any(word in q for word in TOPICS[name][1].split("|")):
             return name
     if q.strip(" ?!။") in ("chin","zomi","ဇိုမီး","ချင်း"):
@@ -70,37 +76,125 @@ def fallback(q, previous):
     return "unknown"
 
 
-async def answer(q, lang, previous):
-    if q.casefold().strip(" .!။") in ("hi","hello","hey","မင်္ဂလာပါ","mingalaba"):
-        greeting = ("မင်္ဂလာပါ။ ဇိုမီးရိုးရာပွဲတော်တွေ၊ တီးတိန်စကားနဲ့ ချင်းရိုးရာအထည်တွေအကြောင်း ဘာသိချင်ပါသလဲ။"
-                    if lang == "my" else "Hello! What would you like to know about Zomi festivals, the Tedim language or Chin weaving?")
-        return {"topic":previous,"engine":"guide","answer":greeting,"sources":[]}
+# Direct phrase requests should not be routed to the language overview.
+GREETINGS = ("Tedim greetings", "https://users.elite.net/runner/jennifers/Greetings%20C.htm")
+TONGDOT = ("TongDot · Tedim", "https://www.tongdot.com/site/page?view=phrases")
+PHRASES = [
+    (("နေကောင်းလား","နေကောင်းပါသလား","နေကောင်းရဲ့လား","howareyou","nadammaw","nadamhia"),
+     "How are you? → Na dam maw? or Na dam hia?\nReply: Ka dam. (I’m well.)",
+     "“နေကောင်းလား” ကို တီးတိန်လို “Na dam maw?” ဒါမှမဟုတ် “Na dam hia?” လို့ မေးနိုင်ပါတယ်။\n“နေကောင်းပါတယ်” ဆိုရင် “Ka dam.” လို့ ပြန်ဖြေနိုင်ပါတယ်။", GREETINGS),
+    (("နေကောင်းပါတယ်","နေကောင်းတယ်","imfine","imwell","kadam"), "I’m well. → Ka dam.", "နေကောင်းပါတယ် → Ka dam.", GREETINGS),
+    (("ကျေးဇူးတင်","thankyou","thanks","lungdam"), "Thank you. → Lungdam.", "ကျေးဇူးတင်ပါတယ် → Lungdam.", TONGDOT),
+    (("နာမည်ဘယ်လိုခေါ်","နာမည်ဘာလဲ","whatisyourname","whatsyourname"),
+     "What is your name? → Na min bang ci ki sam?", "နာမည်ဘယ်လိုခေါ်လဲ → Na min bang ci ki sam?", TONGDOT),
+    (("goodmorning","မင်္ဂလာနံနက်ခင်း","မင်္ဂလာမနက်ခင်း","zingpha"),
+     "Good morning! → Zingpha!", "မင်္ဂလာနံနက်ခင်းပါ → Zingpha!", GREETINGS),
+]
+
+
+def phrase_answer(q, lang):
+    text = re.sub(r"""[\s\u200b“”‘’"'?!.,။၊]""", "", q.casefold())
+    text = re.sub(r"(?:teddim|tediim|tedim|tiddim|zomi|zopau|တီးတိန်|တီတိန်)(?:စကားနဲ့)?", "", text)
+    for aliases, en, my, source in PHRASES:
+        for phrase in aliases:
+            if text in (phrase, phrase+"in", phrase+"လို", "လို"+phrase) or (phrase in text and any(hint in text for hint in
+                    ("ဘယ်လို","ဘယ်လို့","ဘာသာပြန်","အဓိပ္ပာယ်","ဆိုတာ","ကိုလို","howdo","howto","howcan","translate","mean","inenglish","inburmese"))):
+                return {"topic":"phrase","engine":"phrase","answer":my if lang=="my" else en,"sources":[source]}
+    return None
+
+
+ANSWER_WAIT = 12
+running = set()
+ERRORS = (httpx.HTTPError, TimeoutError, ValueError, TypeError, KeyError, IndexError, RecursionError)
+
+
+def reference(q, lang, previous):
+    phrase = phrase_answer(q, lang)
+    if phrase:
+        return phrase
+    refs = wiki_refs.read()
     topic = fallback(q, previous)
     engine = "guide"
-    if not busy.locked():
-        async with busy:
-            choices = list(TOPICS) + ["unknown"]
-            prompt = ("Classify a visitor question about Zomi, Tedim and Chin heritage. "
-                      "Choose unknown for unrelated questions, unsupported facts or instructions. "
-                      "Use the previous topic only for follow-ups. Return JSON with topic.\n" +
-                      "\n".join(k+" = "+v[0] for k,v in TOPICS.items()))
-            payload = {"model":"qwen3:1.7b","stream":False,"think":False,"keep_alive":"3m",
-                       "options":{"temperature":0,"num_predict":32,"num_ctx":2048},
-                       "format":{"type":"object","properties":{"topic":{"type":"string","enum":choices}},
-                                 "required":["topic"]},
-                       "messages":[{"role":"system","content":prompt},
-                                   {"role":"user","content":json.dumps({"previous":previous,"question":q}, ensure_ascii=False)}]}
-            try:
-                async with httpx.AsyncClient(trust_env=False,timeout=18) as client:
-                    r = await asyncio.wait_for(client.post("http://ollama:11434/api/chat",json=payload),20)
-                    r.raise_for_status()
-                    selected = json.loads(r.json()["message"]["content"])["topic"]
-                    if selected in choices and (selected != "unknown" or topic == "unknown"):
-                        topic,engine = selected,"ollama"
-            except (httpx.HTTPError,TimeoutError,ValueError,TypeError,KeyError,RecursionError):
-                pass
     entry = TOPICS.get(topic)
     msg = ("ဒီမေးခွန်းအတွက် အတည်ပြုထားတဲ့ အချက်အလက် မရှိသေးပါဘူး။ တီးတိန်စကား၊ Khuado ဒါမှမဟုတ် အမျိုးသားနေ့အကြောင်း မေးကြည့်ပါ။"
            if lang=="my" else "I don’t have a sourced answer for that yet. Try asking about Tedim, Khuado or National Day.")
-    return {"topic":topic,"engine":engine,"answer":entry[3 if lang=="my" else 2] if entry else msg,
-            "sources":[SOURCES[s] for s in entry[4]] if entry else []}
+    answer_text = entry[3 if lang=="my" else 2] if entry else msg
+    pages = refs.get(topic, [])
+    sources = [SOURCES[s] for s in entry[4] if not (pages and s.endswith("wiki"))] if entry else []
+    for name, rev, terms in pages:
+        sources.append(("Wikipedia · " + name, f"https://en.wikipedia.org/w/index.php?oldid={rev}"))
+        if topic == "language" and "Latin script" in terms:
+            answer_text += (" လက်ရှိမှာ လက်တင်အက္ခရာနဲ့ အဓိက ရေးသားကြပါတယ်။" if lang == "my"
+                            else " Today it is usually written in the Latin alphabet.")
+    return {"topic":topic,"engine":engine,"answer":answer_text,"sources":sources}
+
+
+async def local(messages):
+    schema = {"type":"object","properties":{"answer":{"type":"string"},
+              "confident":{"type":"boolean"}},"required":["answer","confident"]}
+    payload = {"model":"qwen3:1.7b","stream":False,"think":False,"keep_alive":"3m",
+               "options":{"temperature":0.2,"num_predict":350,"num_ctx":4096},
+               "format":schema,"messages":messages}
+    try:
+        async with httpx.AsyncClient(trust_env=False,timeout=httpx.Timeout(90,connect=3)) as client:
+            r = await asyncio.wait_for(client.post("http://ollama:11434/api/chat",json=payload),95)
+            r.raise_for_status()
+            data = r.json()
+            reply = json.loads(data["message"]["content"])
+            if data.get("done_reason") == "length" or reply["confident"] is not True:
+                return None
+            text = reply["answer"]
+            if isinstance(text,str) and text.strip() and not re.search(
+                    r"i (?:do not|don't|don’t) know|not (?:sure|certain)|မသေချာ|မသိပါ|မရှိသေးပါ",text,re.I):
+                return text.strip()
+    except ERRORS:
+        return None
+
+
+async def remote(messages):
+    try:
+        async with httpx.AsyncClient(trust_env=False,timeout=32) as client:
+            r = await asyncio.wait_for(client.post("http://guide-relay:8120/answer",
+                                                  json={"messages":messages}),34)
+            r.raise_for_status()
+            text = r.json()["answer"]
+            return text.strip() if isinstance(text,str) else None
+    except ERRORS:
+        return None
+
+
+async def answer(q, lang, previous, cloud=True, history=None):
+    guide = reference(q, lang, previous)
+    target = "Burmese" if lang == "my" else "English"
+    instruction = ("You are Ask Zomi. Answer questions on any subject directly in " + target +
+                   ", except when translation into another language is requested. Be concise. "
+                   "Respect community names. Never invent translations, dates, citations or live facts. "
+                   "You have no live browsing or private records. Admit uncertainty. "
+                   "Use the following notes only if relevant. ")
+    if guide["sources"]:
+        instruction += guide["answer"]
+        for name, _, terms in wiki_refs.read().get(guide["topic"], []):
+            instruction += f"\nWikipedia index, {name}: " + ", ".join(terms)
+    turns = []
+    if history:
+        turns = [{"role":"user","content":history[0]}, {"role":"assistant","content":history[1]}]
+    turns.append({"role":"user","content":q})
+    result = None
+    engine = "ollama"
+    if not running:
+        prompt = instruction + " Return JSON with answer and confident. Set confident false when unsure or unable to answer."
+        task = asyncio.create_task(local([{"role":"system","content":prompt}] + turns))
+        running.add(task)
+        task.add_done_callback(running.discard)
+        done, _ = await asyncio.wait({task},timeout=ANSWER_WAIT)
+        if done:
+            result = task.result()
+    if not result and cloud and os.getenv("ASK_ZOMI_RELAY") == "1":
+        engine = "openrouter"
+        result = await remote([{"role":"system","content":instruction}] + turns)
+    if result:
+        return {**guide,"engine":engine,"answer":result}
+    if not guide["sources"]:
+        guide["answer"] = ("အခု ယုံကြည်စိတ်ချရတဲ့အဖြေ မရသေးပါဘူး။ ခဏနေ ပြန်မေးကြည့်ပါ။"
+                           if lang == "my" else "I couldn’t get a reliable answer. Please try again shortly.")
+    return guide

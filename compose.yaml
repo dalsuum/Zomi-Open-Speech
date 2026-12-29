@@ -5,6 +5,7 @@ services:
     restart: unless-stopped
     init: true
     environment:
+      ASK_ZOMI_RELAY: "1"
       PUBLIC_ORIGIN: https://${DOMAIN:?Set DOMAIN}
       CONTACT_EMAIL: ${CONTACT_EMAIL:?Set public contact}
       ADMIN_KEY: ${ADMIN_KEY:?Set an admin key}
@@ -13,6 +14,7 @@ services:
       MAX_AUDIO_MB: ${MAX_AUDIO_MB:-4096}
     volumes:
       - speech:/data
+      - ./guide-cache:/srv/guide-cache:ro
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
@@ -22,7 +24,19 @@ services:
       timeout: 5s
       retries: 5
       start_period: 15s
-    networks: [backend, lab_private, guide_private]
+    networks: [backend, lab_private, guide_private, relay_private]
+  guide-relay:
+    build: .
+    command: ["python","-m","uvicorn","guide_relay:app","--host","0.0.0.0","--port","8120","--no-access-log"]
+    environment:
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-openrouter/free}
+    restart: unless-stopped
+    networks: [relay_private, relay_outbound]
+    mem_limit: 192m
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
   ollama:
     image: ollama/ollama:latest
     restart: unless-stopped
@@ -108,6 +122,9 @@ services:
       - config:/config
     networks: [backend, outside]
 networks:
+  relay_private:
+    internal: true
+  relay_outbound: {}
   guide_private:
     internal: true
   lab_private:
