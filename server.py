@@ -471,6 +471,40 @@ async def chat_key(req: Request):
     return {"configured":configured}
 
 
+@app.api_route("/api/team/chat/model",methods=["GET","POST"])
+async def chat_model(req: Request):
+    import httpx
+    with db() as c:
+        user = actor(c,req,"chat")
+    token = os.getenv("GUIDE_ADMIN_TOKEN","")
+    if len(token)<32:
+        fail("relayDown",503)
+    body = None
+    if req.method == "POST":
+        if not allow(req,"chat-model",10,300):
+            fail("rate",429)
+        value = (await fields(req,1024)).get("model")
+        if not isinstance(value,str) or len(value)>180 or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.:-]+",value.strip()):
+            fail("invalidModel")
+        body = {"model":value.strip()}
+    try:
+        async with httpx.AsyncClient(timeout=12,trust_env=False) as client:
+            r = await client.request(req.method,"http://guide-relay:8120/model",json=body,
+                                     headers={"Authorization":"Bearer "+token})
+            if r.status_code == 400:
+                fail("invalidModel")
+            r.raise_for_status()
+            model = r.json()["model"]
+            if not isinstance(model,str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.:-]+",model):
+                fail("modelUnavailable",503)
+    except (httpx.HTTPError,KeyError,TypeError,ValueError):
+        fail("modelUnavailable",503)
+    if body:
+        with db(True) as c:
+            staff.log(c,user,"team","Changed OpenRouter model",model)
+    return {"model":model}
+
+
 @app.get("/api/team/chat/words")
 def chat_words(req: Request, q: str = ""):
     with db() as c:

@@ -66,3 +66,38 @@ class Settings(unittest.TestCase):
             self.assertEqual(c.get("/settings").json(),{"configured":True})
             self.assertEqual(c.post("/settings",json={"key":""}).json(),{"configured":False})
             self.assertEqual(guide_relay.current_key(),"")
+
+    @patch.dict(os.environ,GUIDE_ADMIN_TOKEN=TOKEN)
+    def test_model_permissions(self):
+        path = TEAM+"model"
+        model = "google/gemini-3.5-flash"
+        self.assertEqual(self.a.get(path).status_code,401)
+        self.a.post("/api/team/login",json={"key":test_app.REVIEW})
+        self.assertEqual(self.a.post(path,json={"model":model}).status_code,403)
+        self.assertEqual(self.team.post(path,json={"model":KEY}).status_code,400)
+        async def request(client,method,url,json,headers):
+            self.assertEqual(headers["Authorization"],"Bearer "+TOKEN)
+            self.assertEqual(url,"http://guide-relay:8120/model")
+            self.assertEqual(json,{"model":model})
+            return httpx.Response(200,request=httpx.Request(method,url),json={"model":model,"key":KEY})
+        with patch.object(httpx.AsyncClient,"request",request):
+            self.assertEqual(self.team.post(path,json={"model":" "+model+" "}).json(),{"model":model})
+
+    @patch.dict(os.environ,GUIDE_ADMIN_TOKEN=TOKEN,OPENROUTER_MODEL="openrouter/free",OPENROUTER_API_KEY=KEY)
+    def test_model_override(self):
+        model = "google/gemini-3.5-flash"
+        with tempfile.TemporaryDirectory() as tmp, patch.object(guide_relay,"MODEL_PATH",Path(tmp)/"model"), TestClient(guide_relay.app) as c:
+            self.assertEqual(c.get("/model").status_code,403)
+            c.headers["Authorization"]="Bearer "+TOKEN
+            self.assertEqual(c.get("/model").json()["model"],"openrouter/free")
+            r=httpx.Response(200,request=httpx.Request("GET","https://openrouter.ai/api/v1/models"),json={"data":[{"id":model}]})
+            with patch.object(httpx.AsyncClient,"get",return_value=r):
+                self.assertEqual(c.post("/model",json={"model":model}).status_code,200)
+                self.assertEqual(c.post("/model",json={"model":"wrong/model"}).status_code,400)
+            self.assertEqual(c.get("/model").json(),{"model":model})
+            async def provider(client,url,headers,json):
+                self.assertEqual(json["model"],model)
+                return httpx.Response(200,request=httpx.Request("POST",url),json={"choices":[{"finish_reason":"stop","message":{"content":"OK"}}]})
+            with patch.object(httpx.AsyncClient,"post",provider):
+                self.assertEqual(c.post("/answer",json={"messages":[{"role":"system","content":"hello"},{"role":"user","content":"hi"}]}).json(),{"answer":"OK"})
+            self.assertEqual(c.post("/model",json={"model":"openrouter/free"}).json(),{"model":"openrouter/free"})

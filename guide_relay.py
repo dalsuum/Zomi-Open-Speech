@@ -47,6 +47,51 @@ def require_admin(req):
         raise HTTPException(403)
 
 
+MODEL_PATH = Path("/data/openrouter.model")
+
+
+def current_model():
+    try:
+        return MODEL_PATH.read_text().strip()
+    except FileNotFoundError:
+        return os.getenv("OPENROUTER_MODEL") or "openrouter/free"
+
+
+@app.get("/model")
+def read_model(req: Request):
+    require_admin(req)
+    return {"model": current_model()}
+
+
+@app.post("/model")
+async def save_model(req: Request):
+    require_admin(req)
+    data = await req.json()
+    model = data.get("model") if isinstance(data,dict) else None
+    if not isinstance(model,str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.:-]+",model) or len(model)>180:
+        raise HTTPException(400)
+    async with changing:
+        if model != "openrouter/free":
+            try:
+                async with httpx.AsyncClient(timeout=8,trust_env=False) as client:
+                    response = await client.get("https://openrouter.ai/api/v1/models",params={"q":model.split("/")[-1]})
+                response.raise_for_status()
+                entries = response.json()["data"]
+                if not isinstance(entries,list):
+                    raise ValueError()
+                if not any(m.get("id")==model for m in entries):
+                    raise HTTPException(400)
+            except (httpx.HTTPError,ValueError,KeyError,TypeError,AttributeError):
+                raise HTTPException(503) from None
+        with tempfile.NamedTemporaryFile("w",dir=MODEL_PATH.parent,delete=False) as f:
+            f.write(model)
+        try:
+            os.replace(f.name,MODEL_PATH)
+        finally:
+            Path(f.name).unlink(missing_ok=True)
+    return {"model":model}
+
+
 @app.get("/settings")
 def settings(req: Request):
     require_admin(req)
@@ -93,7 +138,7 @@ async def answer(query: Query):
     if len(recent)>=10 or slots.locked():
         raise HTTPException(429)
     recent.append(now)
-    payload = {"model":os.getenv("OPENROUTER_MODEL","openrouter/free"),
+    payload = {"model":current_model(),
                "messages":[m.model_dump() for m in query.messages],
                "max_tokens":600,"temperature":0.25,"stream":False}
     async with slots:
