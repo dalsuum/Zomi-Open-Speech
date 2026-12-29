@@ -8,11 +8,11 @@ services:
       PUBLIC_ORIGIN: https://${DOMAIN:?Set DOMAIN}
       CONTACT_EMAIL: ${CONTACT_EMAIL:?Set public contact}
       ADMIN_KEY: ${ADMIN_KEY:?Set an admin key}
+      TEAM_LAB_KEY: ${TEAM_LAB_KEY:?Run setup.sh or ops/upgrade.sh}
       REVIEW_KEY: ${REVIEW_KEY:-}
       MAX_AUDIO_MB: ${MAX_AUDIO_MB:-4096}
     volumes:
       - speech:/data
-      - /srv/zomi-lab-link:/run/lab:ro
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
@@ -22,7 +22,26 @@ services:
       timeout: 5s
       retries: 5
       start_period: 15s
-    networks: [backend]
+    networks: [backend, lab_private]
+  lab:
+    build: ./Zomi-Speech-Lab
+    init: true
+    networks: [lab_private]
+    restart: unless-stopped
+    environment:
+      LAB_KEY: ${TEAM_LAB_KEY:?Run setup.sh or ops/upgrade.sh}
+      TMPDIR: /data
+    volumes: [lab_data:/data]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 4g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      retries: 6
+      timeout: 5s
   speech:
     build: ./speech
     restart: unless-stopped
@@ -58,11 +77,14 @@ services:
       - config:/config
     networks: [backend, outside]
 networks:
+  lab_private:
+    internal: true
   backend:
     internal: true
   outside: {}
   model_downloads: {}
 volumes:
+  lab_data: {}
   speech: {}
   models: {}
   certs: {}

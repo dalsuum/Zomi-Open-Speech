@@ -12,6 +12,16 @@ if ! docker info >/dev/null 2>&1; then
     engine=(sudo docker)
 fi
 compose() { "${engine[@]}" compose "$@"; }
+# Add the private service credential once. Preserve all existing settings.
+python3 - <<'PY'
+import secrets
+from pathlib import Path
+env = Path(".env")
+with env.open("a+") as f:
+    f.seek(0)
+    if not any(line.strip().startswith("TEAM_LAB_KEY=") for line in f):
+        f.write("\nTEAM_LAB_KEY=" + secrets.token_urlsafe(36) + "\n")
+PY
 compose config --quiet
 domain="$(sed -n 's/^DOMAIN=//p' .env)"
 if [[ ! "$domain" =~ ^[a-zA-Z0-9.-]+$ ]]; then
@@ -19,7 +29,7 @@ if [[ ! "$domain" =~ ^[a-zA-Z0-9.-]+$ ]]; then
     exit 1
 fi
 # Build first while the old application is still running.
-compose build app speech
+compose build app speech lab
 directory="$HOME/zomi-private-backups"
 mkdir -p "$directory"
 partial="$(mktemp "$directory/speech-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")"

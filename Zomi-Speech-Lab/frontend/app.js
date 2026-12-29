@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const sessionTag=document.querySelector('meta[name="team-session"]')?.content;
 if(sessionTag){
   window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
-  $("key").autocomplete="off";
+  $("login").hidden=true;
 }
 let key="", sources=[], active, cursor=0, last=0, urls=[], timer;
 const element=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
@@ -18,13 +18,13 @@ function notify(msg){
 }
 async function api(path,options={}){
   const r=await fetch("./api/"+path,{...options,redirect:"error",headers:{
-    ...(sessionTag?{"X-Zomi":"1","X-Lab-Session":sessionTag}:{}),Authorization:"Bearer "+key,...options.headers}});
+    ...(sessionTag?{"X-Zomi":"1","X-Lab-Session":sessionTag}:{Authorization:"Bearer "+key}),...options.headers}});
   if(sessionTag && [403,409].includes(r.status) && r.headers.has("X-Team-Expired")){
     key=""; location.reload(); throw Error("Sign in to Team again.");
   }
   if(!r.ok){
     const data=await r.json().catch(()=>({}));
-    throw Error(r.status===401?"Check your access key.":typeof data.detail==="string"?data.detail:"Request failed ("+r.status+")");
+    throw Error(r.status===401 && !sessionTag?"Check your access key.":typeof data.detail==="string"?data.detail:"Request failed ("+r.status+")");
   }
   return r;
 }
@@ -169,3 +169,16 @@ $("package").onsubmit=e=>submit(e,async()=>{
   a.href=URL.createObjectURL(blob);a.download="zomi-"+kind.slice(0,3)+".zip";
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 });
+
+if(sessionTag){
+  $("lock").textContent="Close tab";
+  $("lock").onclick=()=>{window.close();location.replace("/team")};
+  $("lock").hidden=false;
+  $("message").textContent="Opening Speech Lab…";
+  refresh().then(()=>{
+    $("message").textContent="";
+    $("lab").hidden=false;
+  }).catch(err=>{
+    $("message").textContent=err.message+" Reload to try again.";
+  });
+}

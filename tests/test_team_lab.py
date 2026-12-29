@@ -25,11 +25,14 @@ class TeamLab(unittest.TestCase):
         self.team.post("/api/team/logout")
         self.assertEqual(self.team.get("/team/lab/api/sources", headers={"X-Lab-Session":tag}).status_code, 403)
 
+    @patch.dict("os.environ", TEAM_LAB_KEY="s"*48)
     def test_proxy(self):
         headers = {"X-Lab-Session": self.tag(), "Authorization":"Bearer sample"}
         def handler(req):
             self.assertNotIn("cookie", req.headers)
-            self.assertEqual(req.headers["authorization"], "Bearer sample")
+            self.assertEqual(req.headers["authorization"], "Bearer " + "s"*48)
+            self.assertEqual(req.url.host, "lab")
+            self.assertEqual(req.url.port, 8000)
             self.assertEqual(req.url.path, "/api/sources")
             self.assertIn(b"testfile", req.content)
             return httpx.Response(202, stream=httpx.ByteStream(b"{}"))

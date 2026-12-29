@@ -25,9 +25,9 @@ The initial plan has **80 draft sentences in 8 themes**. Each sentence has a foc
 
 To grow an existing collection, keep the original prompts active and add reviewed sentences in **Word plan**. A focus word can occur in several different sentences. Each sentence has its own progress. Import up to 400 rows per CSV, with up to 10,000 active sentences in total. Lists show 50 rows per page and search covers all pages. Upgrading preserves your collection. It does not import additional prompts.
 
-## Prepare datasets on a private VM
+## Prepare datasets on the same VM
 
-[Zomi Speech Lab](Zomi-Speech-Lab/README.md) lets trusted reviewers import authorized media, review transcripts and export STT and TTS datasets. Run it separately on the lab VM from `Zomi-Speech-Lab/`. The root Compose stack only serves the community project. The Lab has its own key and storage and does not sync with volunteer accounts or recordings.
+Open **Team → Speech Lab ↗** as Owner or Admin to import authorized media, review transcripts and export datasets. The [Lab](Zomi-Speech-Lab/README.md) runs in the main Compose project with private storage separate from volunteer recordings.
 
 ## Run a local demo
 

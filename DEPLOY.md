@@ -169,23 +169,14 @@ The provided Compose stack is for a single VM. The app runs one worker on a priv
 
 ## Team Speech Lab
 
-**Owner and Admin** can open **Speech Lab ↗** in a separate tab at `/team/lab/`. Each tab requires the private Lab key and uses the current Team sign-in. Lock or reload to clear the key. Signing out or switching Team sessions blocks subsequent Lab requests. Close the tab to clear previously displayed data. The cloud app relays media and the key over HTTPS and SSH, so only connect a trusted cloud host. The Lab database stays on Proxmox. The CLI and standalone Lab still work independently.
-
-On the **cloud VM**, use the SSH account that will receive the tunnel. From the updated community checkout, with the existing production .env, run the following once. These instructions assume standard Docker UID mapping and app UID 10001.
+The normal installation or upgrade starts the Lab on the same GCP VM. For an existing deployment, run this from the community checkout as the deployment user.
 
 ```bash
-sudo apt-get install -y acl
-sudo install -d -m 700 -o "$(id -u)" -g "$(id -g)" /srv/zomi-lab-link
-sudo setfacl -m u:10001:--x /srv/zomi-lab-link
-sudo docker compose config --quiet
-sudo docker compose run --rm --no-deps proxy caddy validate --config /etc/caddy/Caddyfile
-sudo docker compose up -d --build --force-recreate app proxy
+git pull --ff-only && bash ops/upgrade.sh
 ```
 
-On the **Lab VM**, leave the existing Lab running on loopback. From an updated Zomi-Open-Speech checkout, run the following in an interactive terminal (or tmux). Replace the destination with the cloud VM SSH login. Verify the host fingerprint. No public port 8090 or inbound connection to the Lab VM is needed.
+Sign in at /team as Owner or Admin and open **Speech Lab ↗**. The separate tab uses your Team session. These roles can read, export and permanently delete Lab sources. Signing out blocks new requests. Close the tab to clear previously displayed data.
 
-```bash
-bash Zomi-Speech-Lab/team-link.sh user@CLOUD_HOST
-```
+The app and Lab communicate over an internal Docker network. Setup and upgrade generate TEAM_LAB_KEY in the private .env for service authentication. No Lab port is published. The default lab_data volume starts empty and persists across container replacements. Existing test data stays on its original host.
 
-Keep the connection open. The SSH server must permit remote Unix socket forwarding. If a disconnected tunnel leaves a stale socket, first confirm the previous link is stopped, then remove only `/srv/zomi-lab-link/speech.sock` on the cloud host and reconnect. If the tab reports offline, check the local Lab health, SSH session and socket ACL. Verify a known source in the tab, test Lock, and verify a reviewer cannot open the URL. Only the Lab sources endpoint has an increased Caddy request limit. External CDN upload limits still apply.
+Allow for additional CPU, memory and disk usage during imports and exports. The Lab has a 4 GiB memory ceiling. Check free space before importing large files. Back up lab_data separately as described in the [Lab guide](Zomi-Speech-Lab/README.md). The upgrade's SQLite backup only covers the community database.

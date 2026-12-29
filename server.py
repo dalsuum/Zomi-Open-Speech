@@ -340,10 +340,10 @@ async def lab_api(req: Request, path: str):
         raise HTTPException(404)
     if not allow(req, "lab", 300):
         raise HTTPException(429, "Too many Lab requests.")
-    auth = req.headers.get("authorization", "")
-    if not auth.startswith("Bearer "):
-        raise HTTPException(401)
-    headers = {"authorization": auth, "accept-encoding": "identity"}
+    service_key = os.getenv("TEAM_LAB_KEY", "")
+    if len(service_key) < 32:
+        raise HTTPException(503, "Speech Lab configuration is missing.")
+    headers = {"authorization": "Bearer " + service_key, "accept-encoding": "identity"}
     if req.method in ("POST", "PUT"):
         size = req.headers.get("content-length", "")
         limit = 4 * 1024**3 + 3000000 if req.method == "POST" else 3000000
@@ -351,16 +351,16 @@ async def lab_api(req: Request, path: str):
             raise HTTPException(413, "Missing or oversized upload length.")
         headers.update({"content-type": req.headers.get("content-type", ""), "content-length": size})
 
-    # Fixed SSH Unix socket. Never forward staff cookies, redirects or arbitrary response headers.
-    transport = httpx.AsyncHTTPTransport(uds="/run/lab/speech.sock")
+    # Private Compose service. Never forward staff cookies, redirects or arbitrary response headers.
+    transport = httpx.AsyncHTTPTransport(trust_env=False)
     client = httpx.AsyncClient(transport=transport, timeout=httpx.Timeout(900, connect=5), trust_env=False)
     try:
-        request = client.build_request(req.method, "http://lab/api/" + path, params=req.query_params,
+        request = client.build_request(req.method, "http://lab:8000/api/" + path, params=req.query_params,
                                        headers=headers, content=req.stream() if "content-length" in headers else None)
         upstream = await client.send(request, stream=True)
     except httpx.HTTPError:
         await client.aclose()
-        raise HTTPException(503, "Speech Lab is offline. Check the private SSH tunnel.") from None
+        raise HTTPException(503, "Speech Lab is offline. Check the lab container.") from None
     except BaseException:
         await client.aclose()
         raise
