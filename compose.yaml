@@ -22,7 +22,38 @@ services:
       timeout: 5s
       retries: 5
       start_period: 15s
-    networks: [backend, lab_private]
+    networks: [backend, lab_private, guide_private]
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    networks: [guide_private]
+    volumes: [guide_models:/root/.ollama]
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_QUEUE: "2"
+    mem_limit: 3g
+    cpus: 1.5
+    security_opt: ["no-new-privileges:true"]
+  guide-download:
+    profiles: ["download"]
+    image: ollama/ollama:latest
+    networks: [model_downloads]
+    volumes: [guide_models:/root/.ollama]
+    environment:
+      OLLAMA_HOST: "127.0.0.1:11434"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        ollama serve &
+        for i in 1 2 3 4 5 6 7 8 9 10; do
+          if ollama list >/dev/null 2>&1; then
+            ollama show qwen3:1.7b >/dev/null 2>&1 || ollama pull qwen3:1.7b
+            exit 0
+          fi
+          sleep 1
+        done
+        exit 1
   lab:
     build: ./Zomi-Speech-Lab
     init: true
@@ -77,6 +108,8 @@ services:
       - config:/config
     networks: [backend, outside]
 networks:
+  guide_private:
+    internal: true
   lab_private:
     internal: true
   backend:
@@ -84,6 +117,7 @@ networks:
   outside: {}
   model_downloads: {}
 volumes:
+  guide_models: {}
   lab_data: {}
   speech: {}
   models: {}

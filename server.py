@@ -411,6 +411,20 @@ async def fields(req, cap=4096):
     return obj
 
 
+@app.post("/api/culture")
+async def culture_question(req: Request):
+    import culture
+    if not allow(req, "culture", 12):
+        fail("rate", 429)
+    data = await fields(req, 2048)
+    q, lang, previous = (data.get("question"), data.get("lang","en"), data.get("previous",""))
+    if not isinstance(q,str) or not 1 <= len(q.strip()) <= 320 or lang not in ("en","my"):
+        fail("input")
+    if not isinstance(previous,str) or previous not in culture.TOPICS:
+        previous = ""
+    return await culture.answer(q.strip(),lang,previous)
+
+
 def cookie(res, name, secret, age=365*86400):
     res.set_cookie(name,secret,max_age=age,httponly=True,secure=SECURE,samesite="strict",path="/")
 

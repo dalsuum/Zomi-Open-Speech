@@ -61,6 +61,7 @@ git clone https://github.com/dalsuum/Zomi-Open-Speech.git
 cd Zomi-Open-Speech
 bash setup.sh voice.example.org team@example.org
 docker compose config --quiet
+docker compose run --rm --no-deps guide-download
 docker compose up -d --build
 docker compose ps
 ```
@@ -180,3 +181,11 @@ Sign in at /team as Owner or Admin and open **Speech Lab ↗**. The separate tab
 The app and Lab communicate over an internal Docker network. Setup and upgrade generate TEAM_LAB_KEY in the private .env for service authentication. No Lab port is published. The default lab_data volume starts empty and persists across container replacements. Existing test data stays on its original host.
 
 Allow for additional CPU, memory and disk usage during imports and exports. The Lab has a 4 GiB memory ceiling. Check free space before importing large files. Back up lab_data separately as described in the [Lab guide](Zomi-Speech-Lab/README.md). The upgrade's SQLite backup only covers the community database.
+
+## Public culture guide
+
+Run the existing upgrade command. It downloads Qwen3 1.7B (about 1.4 GB) once into guide_models. Allow extra disk for the image and extra memory for inference. Ollama has a 3 GiB ceiling and 1.5 CPU limit. Check free RAM and disk on smaller VMs before running the Lab and speech worker together.
+
+Open **Ask Zomi** while signed out and ask “Why is 20 February important?” Look for the Ollama label and source links. If the label says Topic guide, the site used keyword matching. Check `sudo docker compose exec ollama ollama list` and retry a failed download with `sudo docker compose run --rm --no-deps guide-download`. Only the download job needs outbound model access. The inference service uses an internal network and has no published port.
+
+The model chooses a topic from culture.py. Only curated English or Burmese answers and links are displayed. Have community speakers review these entries before expanding coverage. The browser sends the current question, response language and previous topic ID without sign-in cookies. The application does not save chat transcripts. The public endpoint accepts 320 characters and 12 requests per minute per client IP. One model request runs at a time. Busy or unavailable models fall back to keyword matching.
