@@ -5,6 +5,7 @@ services:
     restart: unless-stopped
     init: true
     environment:
+      GUIDE_ADMIN_TOKEN: ${GUIDE_ADMIN_TOKEN:?Run bash ops/upgrade.sh}
       ASK_ZOMI_RELAY: "1"
       PUBLIC_ORIGIN: https://${DOMAIN:?Set DOMAIN}
       CONTACT_EMAIL: ${CONTACT_EMAIL:?Set public contact}
@@ -29,9 +30,11 @@ services:
     build: .
     command: ["python","-m","uvicorn","guide_relay:app","--host","0.0.0.0","--port","8120","--no-access-log"]
     environment:
+      GUIDE_ADMIN_TOKEN: ${GUIDE_ADMIN_TOKEN:?Run bash ops/upgrade.sh}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OPENROUTER_MODEL: ${OPENROUTER_MODEL:-openrouter/free}
     restart: unless-stopped
+    volumes: [guide_settings:/data]
     networks: [relay_private, relay_outbound]
     mem_limit: 192m
     read_only: true
@@ -134,6 +137,7 @@ networks:
   outside: {}
   model_downloads: {}
 volumes:
+  guide_settings: {}
   guide_models: {}
   lab_data: {}
   speech: {}

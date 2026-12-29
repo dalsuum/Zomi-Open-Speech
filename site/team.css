@@ -137,3 +137,10 @@ summary{cursor:pointer;font-weight:660}
 .logTools .logWarning{background:#fff0e6}
 .logWarning strong,.logWarning span{color:#8f321c}
 .logDelete .primary,.logDelete .primary:not(:disabled):hover{background:#a13525;color:white}
+
+.chatCard{display:grid;align-content:start;gap:14px;padding:22px;min-width:0}
+.chatCard p{color:var(--muted);font-size:14px}
+#chatSecret{width:100%;min-width:0}
+#chatToggle{justify-self:start;gap:10px}
+#chatToggle:before{content:"";width:34px;height:20px;border-radius:20px;background:radial-gradient(circle at 10px 50%,white 6px,transparent 7px),#617470}
+#chatToggle[aria-checked=true]:before{background:radial-gradient(circle at 24px 50%,white 6px,transparent 7px),var(--accent)}

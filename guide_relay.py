@@ -2,6 +2,11 @@
 import asyncio
 import os
 import time
+import secrets
+import re
+import tempfile
+from pathlib import Path
+from fastapi import Request
 from collections import deque
 
 import httpx
@@ -23,9 +28,63 @@ class Query(BaseModel):
     messages: list[Message] = Field(min_length=2,max_length=4)
 
 
+KEY_PATH = Path("/data/openrouter.key")
+changing = asyncio.Lock()
+
+
+def current_key():
+    # An empty override deliberately disables the legacy environment key.
+    try:
+        return KEY_PATH.read_text().strip()
+    except FileNotFoundError:
+        return os.getenv("OPENROUTER_API_KEY","").strip()
+
+
+def require_admin(req):
+    token = os.getenv("GUIDE_ADMIN_TOKEN","")
+    if len(token) < 32 or not secrets.compare_digest(req.headers.get("authorization","").encode(),
+                                                      ("Bearer "+token).encode()):
+        raise HTTPException(403)
+
+
+@app.get("/settings")
+def settings(req: Request):
+    require_admin(req)
+    return {"configured":bool(current_key())}
+
+
+@app.post("/settings")
+async def update(req: Request):
+    require_admin(req)
+    data = await req.json()
+    key = data.get("key") if isinstance(data,dict) else None
+    if not isinstance(key,str) or (key and not re.fullmatch(r"sk-or-[A-Za-z0-9_-]{20,480}",key)):
+        raise HTTPException(400)
+    async with changing:
+        if key:
+            try:
+                async with httpx.AsyncClient(timeout=8,trust_env=False) as client:
+                    result = await client.get("https://openrouter.ai/api/v1/key",
+                                              headers={"Authorization":"Bearer "+key})
+                if result.status_code in (401,403):
+                    raise HTTPException(400)
+                result.raise_for_status()
+                if not isinstance(result.json().get("data"),dict):
+                    raise ValueError()
+            except (httpx.HTTPError,ValueError,AttributeError):
+                raise HTTPException(503) from None
+        with tempfile.NamedTemporaryFile("w",dir=KEY_PATH.parent,delete=False) as f:
+            f.write(key)
+        try:
+            os.replace(f.name,KEY_PATH)
+        finally:
+            Path(f.name).unlink(missing_ok=True)
+    return {"configured":bool(key)}
+
+
 @app.post("/answer")
 async def answer(query: Query):
-    key = os.getenv("OPENROUTER_API_KEY","").strip()
+    key = current_key()
     if not key:
         raise HTTPException(503)
     now = time.monotonic()
