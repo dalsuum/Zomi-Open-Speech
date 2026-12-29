@@ -26,6 +26,7 @@ from starlette.concurrency import run_in_threadpool
 
 import accounts
 import staff
+import lexicon
 import retention
 import certificates
 import certificate_pdf
@@ -125,6 +126,7 @@ def boot():
         # and revision chains already use the sentence's immutable prompt ID.
         c.execute("DROP INDEX IF EXISTS word_once")
         staff.migrate(c)
+        lexicon.initialize(c)
         retention.initialize(c)
         c.execute("DELETE FROM sessions")
         c.execute("DELETE FROM volunteer_sessions WHERE expires<=?",(now(),))
@@ -469,6 +471,28 @@ async def chat_key(req: Request):
     return {"configured":configured}
 
 
+@app.get("/api/team/chat/words")
+def chat_words(req: Request, q: str = ""):
+    with db() as c:
+        actor(c,req,"chat")
+        term = lexicon.normalize(q[:120])
+        rows = c.execute("""SELECT w.* FROM guide_words w WHERE ?='' OR EXISTS
+            (SELECT 1 FROM guide_terms t WHERE t.entry=w.id AND instr(t.term,?)>0)
+            ORDER BY id DESC LIMIT 101""",(term,term)).fetchall()
+        return {"words":[dict(r) for r in rows[:100]], "more":len(rows)>100}
+
+
+@app.post("/api/team/chat/words")
+async def save_chat_word(req: Request):
+    data = await fields(req)
+    with db(True) as c:
+        user = actor(c,req,"chat")
+        uid = lexicon.change(c,data)
+        event = "Removed dictionary entry" if data.get("remove") is True else "Saved dictionary entry"
+        staff.log(c,user,"words",event,str(uid))
+    return {"id":uid}
+
+
 @app.post("/api/culture")
 async def culture_question(req: Request):
     import culture
@@ -486,6 +510,10 @@ async def culture_question(req: Request):
     if history is not None and (not isinstance(history,list) or len(history)!=2 or
             not all(isinstance(x,str) and len(x)<=800 for x in history)):
         fail("input")
+    with db() as c:
+        hit = lexicon.lookup(c,q,lang)
+    if hit:
+        return hit
     return await culture.answer(q.strip(),lang,previous,cloud=data.get("cloud") is True,history=history)
 
 

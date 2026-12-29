@@ -59,6 +59,21 @@
 <p>Saving replaces the current key after verification. Removing the key keeps local Ollama available. Revoke old keys separately in OpenRouter.</p>
 </div>
 </div>
+<div class="block chatCard">
+<h3>Tedim dictionary</h3>
+<p>These translations appear publicly. Enter a Tedim term and at least one meaning. Separate alternatives with /.</p>
+<form id="dictEdit" class="chatCard">
+<label>English <input id="dictEn" maxlength="120" placeholder="dinner / evening meal"></label>
+<label>မြန်မာ <input id="dictMy" maxlength="120" placeholder="ညစာ"></label>
+<label>Tedim <input id="dictTedim" maxlength="120" required placeholder="nitak an"></label>
+<div class="buttons"><button class="primary small" id="dictSave">Add translation</button>
+<button type="button" class="line small" id="dictClear">Clear</button>
+<button type="button" class="line small" id="dictDelete" hidden>Delete</button></div>
+</form>
+<form class="buttons" id="dictFind"><input type="search" aria-label="Search dictionary" id="dictQuery" maxlength="120" placeholder="Search all three languages"><button class="line small">Search</button></form>
+<small id="dictCount" role="status"></small>
+<div id="dictRows"></div>
+</div>
 </section>
 <section id="staff" hidden>
 <div class="spread teamHeading"><div><h2>Team access</h2>
