@@ -48,9 +48,9 @@ class Hybrid(unittest.IsolatedAsyncioTestCase):
             if url.startswith("http://ollama:"):
                 raise httpx.ConnectError("offline")
             self.assertEqual(url,"http://guide-relay:8120/answer")
-            self.assertIn("Teddim",json["messages"][-1]["content"])
-            return httpx.Response(200,request=httpx.Request("POST",url),json={"answer":"Na dam maw?"})
+            self.assertIn("Tedim",json["messages"][-1]["content"])
+            return httpx.Response(200,request=httpx.Request("POST",url),json={"answer":"Mock translation"})
         with patch.object(httpx.AsyncClient,"post",dispatch):
-            r=await culture.answer("နေကောင်းလားကို Teddim လိုဘယ်လိုပြောလဲ","my","",cloud=True)
+            r=await culture.answer("ဒီနေ့ဘယ်သွားမလဲကို Teddim လိုဘယ်လိုပြောလဲ","my","",cloud=True)
             self.assertEqual(r["engine"],"openrouter")
-            self.assertEqual(r["answer"],"Na dam maw?")
+            self.assertEqual(r["answer"],"Mock translation")

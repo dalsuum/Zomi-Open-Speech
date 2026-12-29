@@ -79,27 +79,40 @@ def fallback(q, previous):
 # Direct phrase requests should not be routed to the language overview.
 GREETINGS = ("Tedim greetings", "https://users.elite.net/runner/jennifers/Greetings%20C.htm")
 TONGDOT = ("TongDot · Tedim", "https://www.tongdot.com/site/page?view=phrases")
+ZOMI_DAILY = ("Zomi Daily · Hau Za Cin", "https://zomidaily.com/ka-nu-hong-hopihna-zokam-hi-hau-za-cin/")
 PHRASES = [
+    (("iloveyou","hongiting","hongngaiing","ချစ်တယ်","မင်းကိုချစ်တယ်","ငါမင်းကိုချစ်တယ်","နင့်ကိုချစ်တယ်","ချစ်ပါတယ်"),
+     "In Tedim, you can say “Hong it ing” or “Hong ngai ing” for “I love you.”",
+     "“ချစ်တယ်” ကို တီးတိန်လို “Hong it ing” ဒါမှမဟုတ် “Hong ngai ing” လို့ ပြောနိုင်ပါတယ်။", ZOMI_DAILY),
     (("နေကောင်းလား","နေကောင်းပါသလား","နေကောင်းရဲ့လား","howareyou","nadammaw","nadamhia"),
      "How are you? → Na dam maw? or Na dam hia?\nReply: Ka dam. (I’m well.)",
      "“နေကောင်းလား” ကို တီးတိန်လို “Na dam maw?” ဒါမှမဟုတ် “Na dam hia?” လို့ မေးနိုင်ပါတယ်။\n“နေကောင်းပါတယ်” ဆိုရင် “Ka dam.” လို့ ပြန်ဖြေနိုင်ပါတယ်။", GREETINGS),
     (("နေကောင်းပါတယ်","နေကောင်းတယ်","imfine","imwell","kadam"), "I’m well. → Ka dam.", "နေကောင်းပါတယ် → Ka dam.", GREETINGS),
-    (("ကျေးဇူးတင်","thankyou","thanks","lungdam"), "Thank you. → Lungdam.", "ကျေးဇူးတင်ပါတယ် → Lungdam.", TONGDOT),
-    (("နာမည်ဘယ်လိုခေါ်","နာမည်ဘာလဲ","whatisyourname","whatsyourname"),
+    (("ကျေးဇူးတင်ပါတယ်","ကျေးဇူးတင်","thankyou","thanks","lungdam"), "Thank you. → Lungdam.", "ကျေးဇူးတင်ပါတယ် → Lungdam.", TONGDOT),
+    (("နာမည်ဘယ်လိုခေါ်လဲ","နာမည်ဘယ်လိုခေါ်","နာမည်ဘာလဲ","whatisyourname","whatsyourname"),
      "What is your name? → Na min bang ci ki sam?", "နာမည်ဘယ်လိုခေါ်လဲ → Na min bang ci ki sam?", TONGDOT),
     (("goodmorning","မင်္ဂလာနံနက်ခင်း","မင်္ဂလာမနက်ခင်း","zingpha"),
      "Good morning! → Zingpha!", "မင်္ဂလာနံနက်ခင်းပါ → Zingpha!", GREETINGS),
 ]
 
 
+TEDIM_NAME = r"(?:teddim|tediim|tedim|tiddim|zomi|zopau|တီးတိန်|တီတိန်)"
+TRANSLATION = re.compile(
+    r"\b(?:how (?:to|do \w+|can \w+) say|translate|translation|mean(?:ing)?)\b|ဘယ်လိုပြော|ဘာသာပြန်|အဓိပ္ပာယ်"
+    r"|\b(?:in|into|to)\s+" + TEDIM_NAME + r"\b", re.I)
+
+
 def phrase_answer(q, lang):
-    text = re.sub(r"""[\s\u200b“”‘’"'?!.,။၊]""", "", q.casefold())
-    text = re.sub(r"(?:teddim|tediim|tedim|tiddim|zomi|zopau|တီးတိန်|တီတိန်)(?:စကားနဲ့)?", "", text)
+    text = re.sub(r"""[\s\u200b“”‘’"'?!.,:။၊]""", "", q.casefold())
+    # Strip only request wrappers. Matching a substring would mistranslate
+    # longer sentences such as "I love you more than yesterday".
+    text = re.sub(TEDIM_NAME + r"(?:စကားနဲ့)?", "@", text)
+    text = re.sub(r"^(?:please)?(?:(?:how(?:to|doi|doyou|canyou|cani)say|translate|whatdoes|meaningof)|@လို)", "", text)
+    text = re.sub(r"(?:in|into|to)@(?:chin|language)?(?:please)?$|(?:mean|inenglish|inburmese)$", "", text)
+    text = re.sub(r"(?:ကို)?(?:@လို|@နဲ့|@)?(?:ဘယ်(?:လို|လို့)ပြော(?:ရမလဲ|သလဲ|လဲ)|ဘာသာပြန်(?:ပေးပါ)?|အဓိပ္ပာယ်|ဆိုတာဘာလဲ)?$", "", text)
     for aliases, en, my, source in PHRASES:
-        for phrase in aliases:
-            if text in (phrase, phrase+"in", phrase+"လို", "လို"+phrase) or (phrase in text and any(hint in text for hint in
-                    ("ဘယ်လို","ဘယ်လို့","ဘာသာပြန်","အဓိပ္ပာယ်","ဆိုတာ","ကိုလို","howdo","howto","howcan","translate","mean","inenglish","inburmese"))):
-                return {"topic":"phrase","engine":"phrase","answer":my if lang=="my" else en,"sources":[source]}
+        if text in aliases:
+            return {"topic":"phrase","engine":"phrase","answer":my if lang=="my" else en,"sources":[source]}
     return None
 
 
@@ -112,6 +125,8 @@ def reference(q, lang, previous):
     phrase = phrase_answer(q, lang)
     if phrase:
         return phrase
+    if TRANSLATION.search(q):
+        return {"topic":"translation","engine":"guide","answer":"","sources":[]}
     refs = wiki_refs.read()
     topic = fallback(q, previous)
     engine = "guide"
@@ -165,12 +180,20 @@ async def remote(messages):
 
 async def answer(q, lang, previous, cloud=True, history=None):
     guide = reference(q, lang, previous)
+    if guide["engine"] == "phrase":
+        return guide
+    translation = guide["topic"] == "translation"
     target = "Burmese" if lang == "my" else "English"
     instruction = ("You are Ask Zomi. Answer questions on any subject directly in " + target +
                    ", except when translation into another language is requested. Be concise. "
                    "Respect community names. Never invent translations, dates, citations or live facts. "
                    "You have no live browsing or private records. Admit uncertainty. "
                    "Use the following notes only if relevant. ")
+    if translation:
+        instruction += ("This is a translation request. Teddim, Tediim and Tiddim refer to the Tedim Chin "
+                        "language (ISO 639-3 ctd). Give the translation first. Use that language for "
+                        "unspecified translation targets unless the user asks for another language. ")
+        q = re.sub(r"\b(?:teddim|tediim|tiddim)\b", "Tedim", q, flags=re.I)
     if guide["sources"]:
         instruction += guide["answer"]
         for name, _, terms in wiki_refs.read().get(guide["topic"], []):
@@ -189,10 +212,12 @@ async def answer(q, lang, previous, cloud=True, history=None):
         done, _ = await asyncio.wait({task},timeout=ANSWER_WAIT)
         if done:
             result = task.result()
+    if translation and result and "[ADDRESS]" in result.upper():
+        result = None
     if not result and cloud and os.getenv("ASK_ZOMI_RELAY") == "1":
         engine = "openrouter"
         result = await remote([{"role":"system","content":instruction}] + turns)
-    if result:
+    if result and not (translation and "[ADDRESS]" in result.upper()):
         return {**guide,"engine":engine,"answer":result}
     if not guide["sources"]:
         guide["answer"] = ("အခု ယုံကြည်စိတ်ချရတဲ့အဖြေ မရသေးပါဘူး။ ခဏနေ ပြန်မေးကြည့်ပါ။"
