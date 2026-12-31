@@ -102,7 +102,7 @@ TRANSLATION = re.compile(
     r"|\b(?:in|into|to)\s+" + TEDIM_NAME + r"\b", re.I)
 
 
-def phrase_answer(q, lang):
+def phrase_key(q):
     text = re.sub(r"""[\s\u200b“”‘’"'?!.,:။၊]""", "", q.casefold())
     # Strip only request wrappers. Matching a substring would mistranslate
     # longer sentences such as "I love you more than yesterday".
@@ -110,8 +110,13 @@ def phrase_answer(q, lang):
     text = re.sub(r"^(?:please)?(?:(?:how(?:to|doi|doyou|canyou|cani)say|translate|whatdoes|meaningof)|@လို)", "", text)
     text = re.sub(r"(?:in|into|to)@(?:chin|language)?(?:please)?$|(?:mean|inenglish|inburmese)$", "", text)
     text = re.sub(r"(?:ကို)?(?:@လို|@နဲ့|@)?(?:ဘယ်(?:လို|လို့)ပြော(?:ရမလဲ|သလဲ|လဲ)|ဘာသာပြန်(?:ပေးပါ)?|အဓိပ္ပာယ်|ဆိုတာဘာလဲ)?$", "", text)
+    return next((aliases[0] for aliases, *_ in PHRASES if text in aliases), None)
+
+
+def phrase_answer(q, lang):
+    key = phrase_key(q)
     for aliases, en, my, source in PHRASES:
-        if text in aliases:
+        if key == aliases[0]:
             return {"topic":"phrase","engine":"phrase","answer":my if lang=="my" else en,"sources":[source]}
     return None
 

@@ -40,6 +40,29 @@ def initialize(c):
                       (lang, questions[topic][index-2], entry[index], source, url, topic+lang))
 
 
+    # Reuse existing sourced translations as drafts. Archived entries stay archived.
+    for aliases, en, my, (source, url) in culture.PHRASES:
+        label, tedim = {
+            "iloveyou": ("I love you", "Hong it ing / Hong ngai ing"),
+            "howareyou": ("How are you", "Na dam maw? / Na dam hia?"),
+            "imfine": ("I'm fine", "Ka dam."),
+            "thankyou": ("Thank you", "Lungdam."),
+            "whatisyourname": ("What is your name", "Na min bang ci ki sam?"),
+            "goodmorning": ("Good morning", "Zingpha!"),
+        }.get(aliases[0], (None, None))
+        if not label:
+            continue
+        for lang, answer in (("en", en), ("my", my), ("ctd", tedim)):
+            c.execute("""INSERT OR IGNORE INTO knowledge(lang,questions,answer,source,url,seed)
+                         VALUES(?,?,?,?,?,?)""",
+                      (lang, label, answer, source, url, "phrase:"+aliases[0]+":"+lang))
+
+
+def alias_key(q):
+    key = culture.phrase_key(q)
+    return ("phrase", key) if key else ("text", normalize(q))
+
+
 def normalize(q):
     return ' '.join(unicodedata.normalize('NFC', q).casefold().split()).strip(' ?။.!')
 
@@ -66,9 +89,9 @@ def change(c, data):
     if action == 'approve':
         row = c.execute("SELECT * FROM knowledge WHERE id=? AND state='draft'",(uid,)).fetchone()
         if row:
-            aliases = {normalize(q) for q in row['questions'].split('|')}
+            aliases = {alias_key(q) for q in row['questions'].split('|')}
             for old in approved(c,row['lang']):
-                if aliases.intersection(normalize(q) for q in old['questions'].split('|')):
+                if aliases.intersection(alias_key(q) for q in old['questions'].split('|')):
                     raise HTTPException(409,'duplicateQuestion')
             c.execute("UPDATE knowledge SET state='live' WHERE id=?",(uid,))
             return uid
@@ -91,12 +114,17 @@ def unknown(lang):
 
 async def retrieve(rows,q,cloud):
     query = normalize(q)
+    identity = alias_key(q)
+    exact_only = identity[0] == "phrase" or culture.TRANSLATION.search(q)
     candidates = {}
     for row in rows:
         for alias in row['questions'].split('|'):
             key = normalize(alias)
-            if query == key:
+            alias_identity = alias_key(alias)
+            if identity == alias_identity:
                 return row['id']
+            if exact_only or alias_identity[0] == "phrase":
+                continue
             terms = set(key.split())
             words = set(query.split())
             if len(terms & words) >= 2 and len(terms & words)/len(terms | words) >= .6:
