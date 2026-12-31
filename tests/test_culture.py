@@ -17,6 +17,31 @@ class CultureTests(unittest.TestCase):
         return self.team.post(self.path,json=dict(action="draft",lang=lang,questions=q,
             answer=answer,source="Fixture",url="https://example.org/reference")).json()["id"]
 
+    def test_public_phrase_approval(self):
+        guest = self.client(False)
+        question = "how to say i love you in tedim?"
+        def ask(q, lang="en"):
+            return guest.post("/api/culture",json=dict(question=q,lang=lang,cloud=True)).json()
+        entries = self.team.get(self.path).json()["entries"]
+        with patch.object(culture,"local") as local, patch.object(culture,"remote") as remote:
+            for lang in ("en","my","ctd"):
+                import server
+                server.buckets.clear()
+                row = next(r for r in entries if r["questions"]=="I love you" and r["lang"]==lang)
+                self.assertEqual(ask(question,lang),knowledge.unknown(lang))
+                self.assertTrue(self.team.post(self.path,json=dict(action="approve",id=row["id"])).is_success)
+                for q in (question,"Translate I love you into Zomi","ချစ်တယ်ကို တီးတိန်လို ဘယ်လိုပြောလဲ"):
+                    result = ask(q,lang)
+                    self.assertIn("Hong it ing",result["answer"])
+                    self.assertEqual(result["entry"],row["id"])
+                    self.assertEqual(result["sources"][0][1],row["url"])
+                for q in ("How to say I love you too in Tedim?", "Translate I love you into Spanish"):
+                    self.assertEqual(ask(q,lang),knowledge.unknown(lang))
+                self.team.post(self.path,json=dict(action="archive",id=row["id"]))
+                self.assertEqual(ask(question,lang),knowledge.unknown(lang))
+            local.assert_not_called()
+            remote.assert_not_called()
+
     def test_languages(self):
         guest = self.client(False)
         for lang,q,answer in [
