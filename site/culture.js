@@ -4,21 +4,20 @@ const open=el("button","Ask Zomi"),box=el("dialog"),head=el("div"),title=el("str
 open.id="askZomi";box.id="cultureGuide";box.setAttribute("aria-label",title.textContent);
 close.setAttribute("aria-label","Close");lang.setAttribute("aria-label","Answer language");
 lang.add(new Option("English","en"));lang.add(new Option("မြန်မာ","my"));
+lang.add(new Option("Tedim","ctd"));
 head.append(title,lang,close);
 log.setAttribute("role","log");log.setAttribute("aria-live","polite");log.className="guideLog";
 ideas.className="guideIdeas";input.maxLength=320;input.required=true;input.autocomplete="off";
 form.append(input,send);box.append(head,log,ideas,form,note);
 const privacy=el("label"),cloud=el("input"),consent=el("span");
-cloud.type="checkbox";cloud.checked=true;privacy.append(cloud,consent);box.insertBefore(privacy,note);
+cloud.type="checkbox";cloud.checked=false;privacy.append(cloud,consent);box.insertBefore(privacy,note);
 open.hidden=true;document.body.append(open,box);
-let history=null;
-cloud.onchange=()=>{history=null;previous=""};
-let previous="",picked=false;
+let picked=false;
 function visibility(enabled){
  open.hidden=!enabled;
  if(!enabled){
    if(box.open)box.close();
-   history=null;previous="";log.replaceChildren();input.value="";
+   log.replaceChildren();input.value="";
  }
 }
 let checking=false;
@@ -45,9 +44,9 @@ function labels(){
  input.setAttribute("aria-label",input.placeholder);
  send.textContent=my?"မေးမယ်":"Ask";
  consent.textContent=my?"လိုအပ်ရင် OpenRouter သုံးမယ်":"Use OpenRouter if needed";
- note.textContent=my?"ဖွင့်ထားရင် မေးခွန်းနဲ့ ရှေ့တစ်ကြိမ် အမေးအဖြေကို OpenRouter နဲ့ မော်ဒယ်ဝန်ဆောင်မှုပေးသူဆီ ပို့နိုင်ပါတယ်။ ကိုယ်ရေးအချက်အလက် မထည့်ပါနဲ့။":"When enabled, your question and last exchange may go to OpenRouter and its model provider. Avoid personal details.";
+ note.textContent=my?"ဖွင့်ထားရင် မေးခွန်းနဲ့ ဆင်တူမေးခွန်းတွေကို OpenRouter နဲ့ မော်ဒယ်ဝန်ဆောင်မှုပေးသူဆီ ပို့နိုင်ပါတယ်။ ကိုယ်ရေးအချက်အလက် မထည့်ပါနဲ့။":"When enabled, your question and candidate questions may go to OpenRouter and its model provider. Avoid personal details.";
  ideas.replaceChildren();
- for(const q of my?["ဇိုမီးလူမျိုး","နေ့ထူးနေ့မြတ်","Khuado ပွဲတော်","ရိုးရာဝတ်စုံ"]:["Who are the Zomi?","Important dates","Khuado Pawi","Tedim language"]){
+ for(const q of lang.value==="ctd"?[]:my?["ဇိုမီးလူမျိုး","နေ့ထူးနေ့မြတ်","Khuado ပွဲတော်","ရိုးရာဝတ်စုံ"]:["Who are the Zomi?","Important dates","Khuado Pawi","Tedim language"]){
    const b=el("button",q);b.onclick=()=>{if(!send.disabled){input.value=q;form.requestSubmit()}};ideas.append(b);
  }
 }
@@ -64,17 +63,29 @@ form.onsubmit=async e=>{
  log.scrollTop=log.scrollHeight;input.value="";send.disabled=lang.disabled=cloud.disabled=true;
  try{
    const r=await fetch("/api/culture",{method:"POST",credentials:"omit",headers:{"X-Zomi":"1","Content-Type":"application/json"},
-     body:JSON.stringify({question,lang:lang.value,previous,cloud:cloud.checked,history}),signal:AbortSignal.timeout(52000)});
+     body:JSON.stringify({question,lang:lang.value,cloud:cloud.checked}),signal:AbortSignal.timeout(52000)});
    if(r.status===403){visibility(false);return}
    if(open.hidden)return;
    if(r.status===429){reply.textContent=my?"တစ်မိနစ်နောက် ထပ်မေးပါ။":"Please try again in a minute.";return}
    if(!r.ok)throw Error();
-   const data=await r.json();previous=data.topic;reply.textContent=data.answer;
-   history=[question,data.answer.slice(0,750)];
-   const links=el("small",({dictionary:my?"တီးတိန် အဘိဓာန်":"Tedim dictionary",ollama:"Local · Ollama",openrouter:"OpenRouter",phrase:"Phrase guide",guide:"Topic guide"})[data.engine]);
-   if(data.sources.length)links.append(my?" · ဆက်ဖတ်ရန်":" · Related reading");
+   const data=await r.json();reply.textContent=data.answer;
+   const links=el("small",({verified:my?"အတည်ပြုပြီး":"Reviewed",dictionary:my?"တီးတိန် အဘိဓာန်":"Tedim dictionary",ollama:"Local · Ollama",openrouter:"OpenRouter",phrase:"Phrase guide",guide:"Topic guide"})[data.engine]);
+   if(data.sources.length)links.append(my?" · ရင်းမြစ်":" · Source");
    for(const [label,url] of data.sources){
      const a=el("a",label);a.href=url;a.target="_blank";a.rel="noopener noreferrer";links.append(" · ",a)
+   }
+   if(data.entry||data.words){
+     const flag=el("button",my?"အဖြေမှားကြောင်း တင်ပြရန်":"Report incorrect answer");
+     flag.type="button";
+     flag.onclick=async()=>{
+       flag.disabled=true;
+       try{
+         const res=await fetch("/api/culture/report",{method:"POST",credentials:"omit",headers:{"X-Zomi":"1","Content-Type":"application/json"},body:JSON.stringify({id:data.entry,words:data.words})});
+         if(!res.ok)throw Error();
+         flag.textContent=my?"တင်ပြပြီးပါပြီ":"Reported";
+       }catch{flag.textContent=my?"ပြန်ကြိုးစားပါ":"Retry report";flag.disabled=false}
+     };
+     links.append(" ",flag);
    }
    reply.append(links)
  }catch{reply.textContent=my?"ချိတ်ဆက်မရပါ။ ထပ်မေးကြည့်ပါ။":"Connection failed. Please try again."}
