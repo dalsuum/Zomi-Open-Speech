@@ -151,6 +151,9 @@ async def answer(query: Query):
                 content = choice["message"]["content"]
                 if choice.get("finish_reason") != "stop" or not isinstance(content,str) or not content.strip():
                     raise ValueError()
-                return {"answer":content}
+                result = {"answer":content}
+                if isinstance(r.json().get("model"),str):
+                    result["model"] = r.json()["model"]
+                return result
         except (httpx.HTTPError,TimeoutError,KeyError,TypeError,IndexError,ValueError):
             raise HTTPException(502) from None

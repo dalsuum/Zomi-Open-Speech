@@ -547,14 +547,17 @@ async def culture_question(req: Request):
     with db() as c:
         hit = lexicon.lookup(c,q,lang)
         if hit:
-            return hit
+            return dict(hit,match_percent=100)
         rows = knowledge.approved(c,lang)
-    uid = await knowledge.retrieve(rows,q.strip(),data.get("cloud") is True)
+    uid = await knowledge.retrieve(rows,q.strip())
     with db() as c:
         row = c.execute("SELECT * FROM knowledge WHERE id=? AND state='live' AND lang=?",(uid,lang)).fetchone()
         if row:
             return dict(engine="verified",topic="knowledge",answer=row["answer"],entry=uid,
+                        match_percent=knowledge.match_percent(row,q),
                         sources=[[row["source"],row["url"]]])
+    if data.get("cloud") is True and chat_status()["enabled"]:
+        return await knowledge.generate(q.strip(),lang)
     return knowledge.unknown(lang)
 
 

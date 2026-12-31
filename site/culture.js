@@ -44,7 +44,7 @@ function labels(){
  input.setAttribute("aria-label",input.placeholder);
  send.textContent=my?"မေးမယ်":"Ask";
  consent.textContent=my?"လိုအပ်ရင် OpenRouter သုံးမယ်":"Use OpenRouter if needed";
- note.textContent=my?"ဖွင့်ထားရင် မေးခွန်းနဲ့ ဆင်တူမေးခွန်းတွေကို OpenRouter နဲ့ မော်ဒယ်ဝန်ဆောင်မှုပေးသူဆီ ပို့နိုင်ပါတယ်။ ကိုယ်ရေးအချက်အလက် မထည့်ပါနဲ့။":"When enabled, your question and candidate questions may go to OpenRouter and its model provider. Avoid personal details.";
+ note.textContent=my?"ဖွင့်ထားရင် လက်ရှိမေးခွန်းကို OpenRouter နဲ့ မော်ဒယ်ဝန်ဆောင်မှုပေးသူဆီ ပို့နိုင်ပါတယ်။ ကိုယ်ရေးအချက်အလက် မထည့်ပါနဲ့။":"When enabled, OpenRouter and its model provider may receive your question to generate an unreviewed answer. Avoid personal details.";
  ideas.replaceChildren();
  for(const q of lang.value==="ctd"?[]:my?["ဇိုမီးလူမျိုး","နေ့ထူးနေ့မြတ်","Khuado ပွဲတော်","ရိုးရာဝတ်စုံ"]:["Who are the Zomi?","Important dates","Khuado Pawi","Tedim language"]){
    const b=el("button",q);b.onclick=()=>{if(!send.disabled){input.value=q;form.requestSubmit()}};ideas.append(b);
@@ -69,7 +69,27 @@ form.onsubmit=async e=>{
    if(r.status===429){reply.textContent=my?"တစ်မိနစ်နောက် ထပ်မေးပါ။":"Please try again in a minute.";return}
    if(!r.ok)throw Error();
    const data=await r.json();reply.textContent=data.answer;
-   const links=el("small",({verified:my?"အတည်ပြုပြီး":"Reviewed",dictionary:my?"တီးတိန် အဘိဓာန်":"Tedim dictionary",ollama:"Local · Ollama",openrouter:"OpenRouter",phrase:"Phrase guide",guide:"Topic guide"})[data.engine]);
+   const links=el("small");
+   if(data.engine==="openrouter"){
+     links.append("OpenRouter"+(data.model?" · "+data.model:""));
+     if(Number.isInteger(data.confidence)){
+       links.append(my?" · AI ယုံကြည်မှု ခန့်မှန်းချက် ":" · AI confidence estimate ",data.confidence+"%");
+     }else{
+       links.append(my?" · ခန့်မှန်းချက်မရှိ":" · Confidence unavailable");
+     }
+     links.append(my?" · အတည်မပြုရသေးပါ":" · Unverified");
+   }else if(data.cloud_status){
+     links.append(data.cloud_status==="unavailable"?
+       (my?"OpenRouter ချိတ်ဆက်၍မရပါ":"OpenRouter unavailable"):
+       (my?"OpenRouter မှ အဖြေမရပါ":"OpenRouter returned no answer"));
+   }else if(data.engine==="guide"){
+     links.append(my?"ကိုက်ညီသောအဖြေ မရှိပါ":"No local match");
+   }else{
+     links.append(data.engine==="dictionary"?(my?"တီးတိန် အဘိဓာန်":"Tedim dictionary"):(my?"အတည်ပြုပြီး":"Reviewed"));
+     if(Number.isInteger(data.match_percent)){
+       links.append(my?" · မေးခွန်းကိုက်ညီမှု ":" · Question match ",data.match_percent+"%");
+     }
+   }
    if(data.sources.length)links.append(my?" · ရင်းမြစ်":" · Source");
    for(const [label,url] of data.sources){
      const a=el("a",label);a.href=url;a.target="_blank";a.rel="noopener noreferrer";links.append(" · ",a)

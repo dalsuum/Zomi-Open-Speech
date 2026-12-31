@@ -21,9 +21,9 @@ class CultureTests(unittest.TestCase):
         guest = self.client(False)
         question = "how to say i love you in tedim?"
         def ask(q, lang="en"):
-            return guest.post("/api/culture",json=dict(question=q,lang=lang,cloud=True)).json()
+            return guest.post("/api/culture",json=dict(question=q,lang=lang,cloud=False)).json()
         entries = self.team.get(self.path).json()["entries"]
-        with patch.object(culture,"local") as local, patch.object(culture,"remote") as remote:
+        with patch.object(culture,"local") as local, patch.object(knowledge,"generate") as remote:
             for lang in ("en","my","ctd"):
                 import server
                 server.buckets.clear()
@@ -71,15 +71,59 @@ class CultureTests(unittest.TestCase):
         self.team.post(self.path,json=dict(action="approve",id=uid))
         def ask(cloud=False):
             return guest.post("/api/culture",json=dict(question="What is Khuado Pawi please",cloud=cloud)).json()
-        with patch.dict(os.environ,ASK_ZOMI_RELAY="1"), patch.object(culture,"remote",return_value=str(uid)) as remote:
+        with patch.dict(os.environ,ASK_ZOMI_RELAY="1"), patch.object(knowledge,"generate",return_value={"answer":"Generated"}) as remote:
             with patch.object(culture,"local",return_value="invented text"):
                 self.assertEqual(ask(),knowledge.unknown("en"))
             with patch.object(culture,"local",return_value=None):
                 self.assertEqual(ask(),knowledge.unknown("en"))
                 remote.assert_not_called()
-                self.assertEqual(ask(True)["answer"],"Reviewed text")
+                self.assertEqual(ask(True)["answer"],"Generated")
+                remote.assert_awaited_once()
             with patch.object(culture,"local",return_value=str(uid)):
                 self.assertEqual(ask()["answer"],"Reviewed text")
+                self.assertEqual(ask()["match_percent"],80)
+
+    @patch.dict(os.environ,ASK_ZOMI_RELAY="1")
+    def test_direct_translation(self):
+        guest = self.client(False)
+        question = 'how to say "i will come" in tedim?'
+        def ask(cloud):
+            return guest.post("/api/culture",json=dict(question=question,cloud=cloud,
+                history=["private","previous"])).json()
+        response = httpx.Response(200,request=httpx.Request("POST","http://guide-relay:8120/answer"),
+            json={"answer":'{"answer":"Example translation","confidence":78}',"model":"vendor/test"})
+        with patch.object(httpx.AsyncClient,"post",return_value=response) as post:
+            for value in (False,1,"true"):
+                self.assertEqual(ask(value),knowledge.unknown("en"))
+            post.assert_not_called()
+            result = ask(True)
+            post.assert_awaited_once()
+            self.assertEqual(post.call_args.args[0],"http://guide-relay:8120/answer")
+            messages = post.call_args.kwargs["json"]["messages"]
+            self.assertEqual(len(messages),2)
+            self.assertEqual(messages[1],dict(role="user",content=question))
+            self.assertEqual(result,dict(engine="openrouter",topic="generated",answer="Example translation",
+                confidence=78,model="vendor/test",sources=[]))
+            post.side_effect = httpx.ConnectError("offline")
+            self.assertEqual(ask(True)["cloud_status"],"unavailable")
+
+    def test_score_handling(self):
+        for score in ("true","101","-1","null"):
+            self.assertEqual(knowledge.parse_generated('{"answer":"Hi","confidence":'+score+'}'),("Hi",None))
+        self.assertEqual(knowledge.parse_generated("plain text"),("plain text",None))
+        self.assertIsNone(knowledge.parse_generated('{"answer":""}'))
+
+    def test_reviewed_first(self):
+        guest = self.client(False)
+        uid = self.draft("en","When is the event?","Reviewed")
+        self.team.post(self.path,json=dict(action="approve",id=uid))
+        with patch.object(knowledge,"generate") as cloud:
+            for q in ("When is the event?", "dinner in Tedim"):
+                result = guest.post("/api/culture",json=dict(question=q,cloud=True)).json()
+                self.assertEqual(result["match_percent"],100)
+                self.assertTrue(result["sources"])
+                self.assertNotIn("confidence",result)
+            cloud.assert_not_called()
 
     def test_bad_source(self):
         response = self.team.post(self.path,json=dict(action="draft",lang="en",questions="Example",

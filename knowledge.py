@@ -6,6 +6,7 @@ import re
 import unicodedata
 
 from fastapi import HTTPException
+import httpx
 import culture
 
 UNKNOWN = {
@@ -112,7 +113,19 @@ def unknown(lang):
     return dict(engine='guide',topic='unknown',answer=UNKNOWN[lang],sources=[])
 
 
-async def retrieve(rows,q,cloud):
+def match_percent(row, q):
+    # Compare the question only. This score says nothing about factual truth.
+    words = set(normalize(q).split())
+    best = 0
+    for alias in row['questions'].split('|'):
+        if alias_key(alias) == alias_key(q):
+            return 100
+        terms = set(normalize(alias).split())
+        best = max(best, round(100 * len(words & terms) / max(1, len(words | terms))))
+    return best
+
+
+async def retrieve(rows,q):
     query = normalize(q)
     identity = alias_key(q)
     exact_only = identity[0] == "phrase" or culture.TRANSLATION.search(q)
@@ -146,6 +159,60 @@ async def retrieve(rows,q,cloud):
         done, _ = await asyncio.wait({task},timeout=culture.ANSWER_WAIT)
         if done:
             result = task.result()
-    if not result and cloud and os.getenv('ASK_ZOMI_RELAY')=='1':
-        result = await culture.remote(messages(' Return just the ID digits.'))
     return int(result) if result in candidates else None
+
+
+def parse_generated(text):
+    # Some free models ignore the requested JSON format. Keep plain answers
+    # without inventing a score. Never interpret generated HTML or source URLs.
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+    if text.startswith("<think>") or not text or len(text)>4000:
+        return None
+    if text.startswith("```") and text.endswith("```"):
+        text = text[3:-3].removeprefix("json").strip()
+    if not text.startswith("{"):
+        return (text, None) if text else None
+    obj = json.loads(text)
+    answer = obj.get("answer")
+    score = obj.get("confidence")
+    if not isinstance(answer,str) or not answer.strip():
+        return None
+    if type(score) is not int or not 0 <= score <= 100:
+        score = None
+    return answer.strip(), score
+
+
+async def generate(q,lang):
+    unavailable = dict(unknown(lang), cloud_status="unavailable")
+    if os.getenv("ASK_ZOMI_RELAY") != "1":
+        return unavailable
+    language = {"en":"English","my":"Burmese","ctd":"Tedim Chin (Zomi)"}[lang]
+    instruction = (
+        "You are Ask Zomi. Answer the current question directly and concisely in "+language+
+        ". For translation requests give the requested target language first. "
+        "Tedim means Tedim Chin (Zomi, ctd). If uncertain, explain uncertainty briefly. "
+        "Do not invent references, URLs or claims of human review. "
+        'Return only a JSON object with "answer" (string) and "confidence" '
+        "(your own estimated confidence in correctness, integer 0 to 100). "
+        "Use an empty answer if you cannot provide a meaningful answer."
+    )
+    messages = [dict(role="system",content=instruction),dict(role="user",content=q)]
+    try:
+        async with httpx.AsyncClient(trust_env=False,timeout=32) as client:
+            response = await asyncio.wait_for(client.post("http://guide-relay:8120/answer",
+                                                json={"messages":messages}),34)
+            response.raise_for_status()
+            data = response.json()
+            if not isinstance(data,dict) or not isinstance(data.get("answer"),str):
+                return unavailable
+            parsed = parse_generated(data["answer"])
+            if not parsed:
+                return dict(unknown(lang), cloud_status="abstained")
+            answer, confidence = parsed
+            model = data.get("model")
+            if not isinstance(model,str) or not re.fullmatch(r"[a-zA-Z0-9._:/+-]{1,160}",model):
+                model = None
+            return dict(engine="openrouter",topic="generated",sources=[],answer=answer,
+                        confidence=confidence,model=model)
+    except culture.ERRORS:
+        return unavailable
