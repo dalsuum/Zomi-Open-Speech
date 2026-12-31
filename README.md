@@ -1,6 +1,6 @@
 # Zomi Open Speech
 
-**Ask Zomi** retrieves administrator-approved answers in Tedim, Burmese and English. Exact matches work offline. Ollama or an optional OpenRouter fallback can select a similar reviewed question. [Review sources and configure the assistant](DEPLOY.md#public-culture-guide).
+**Ask Zomi** retrieves administrator-approved answers in Tedim, Burmese and English. Exact matches work offline. Ollama can select a similar reviewed question. With visitor consent, OpenRouter can generate an unreviewed answer when local lookup fails. [Review sources and configure the assistant](DEPLOY.md#public-culture-guide).
 
 **[Voice Studio](https://voice.suum.info/#voice-studio)** runs in the same page as the volunteer dashboard. Choose Text to Speech for Tedim and Burmese playback, Speech to Text for editable Tedim transcripts, or Recordings for published samples. Studio audio is processed by the speech worker and is separate from volunteer submissions. See [deployment and resource requirements](DEPLOY.md#voice-studio).
 
