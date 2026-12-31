@@ -36,6 +36,19 @@
 <button class="primary small" id="createOwner" aria-haspopup="dialog">Create owner account</button>
 </aside>
 <section id="chatSettings" hidden>
+<div class="block chatCard">
+<h3>Verified answers</h3>
+<p>Check every claim against the linked source and review the language before approving. Use | to separate equivalent questions. To correct a live answer, copy it, save a draft, archive the old answer and approve the replacement.</p>
+<form id="kbForm" class="chatCard">
+<label>Language <select name="lang"><option value="en">English</option><option value="my">မြန်မာ</option><option value="ctd">Tedim</option></select></label>
+<label>Questions <input name="questions" required maxlength="600"></label>
+<label>Answer <textarea name="answer" rows="5" required maxlength="1200"></textarea></label>
+<label>Source name <input name="source" required maxlength="100"></label>
+<label>Source URL <input type="url" name="url" required maxlength="500" placeholder="https://…"></label>
+<button class="primary small">Save draft</button>
+</form>
+<details><summary id="kbSummary">Review answers and reports</summary><div id="kbRows"></div></details>
+</div>
 <h2>Ask Zomi settings</h2>
 <div class="columns equal">
 <div class="block chatCard">

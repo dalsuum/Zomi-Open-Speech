@@ -1,4 +1,5 @@
-import json
+import os
+import knowledge
 import unittest
 from unittest.mock import patch
 import httpx
@@ -10,29 +11,63 @@ class CultureTests(unittest.TestCase):
     setUp = test_app.App.setUp
     client = test_app.App.client
 
-    def test_guest(self):
-        c = self.client(False)
-        async def model(client, url, json):
-            self.assertEqual(url,"http://ollama:11434/api/chat")
-            self.assertFalse(json["stream"])
-            return httpx.Response(200,request=httpx.Request("POST",url),
-                json={"message":{"content":'{"answer":"20 February 1948","confident":true}'}})
-        with patch.object(httpx.AsyncClient,"post",model):
-            data = c.post("/api/culture",json={"question":"Why 20 February?"}).json()
-            self.assertEqual(data["engine"],"ollama")
-            self.assertIn("1948",data["answer"])
-            self.assertEqual(len(data["sources"]),2)
+    path = "/api/team/chat/knowledge"
 
-    def test_offline(self):
-        c=self.client(False)
-        with patch.object(httpx.AsyncClient,"post",side_effect=httpx.ConnectError("offline")):
-            for q, name in [("Khuado Pawi","khuado"),("Tediim","language"),("Lawm Annek","reunion"),
-                            ("traditional clothing","weaving"),("important dates","calendar"),
-                            ("who are the Zomi?","identity"),("weather tomorrow","unknown")]:
-                data=c.post("/api/culture",json={"question":q}).json()
-                self.assertEqual(data["topic"],name)
-                self.assertEqual(data["engine"],"guide")
-            self.assertIn("ဖေဖော်ဝါရီ", c.post("/api/culture",json={"question":"အမျိုးသားနေ့","lang":"my"}).json()["answer"])
+    def draft(self, lang, q, answer):
+        return self.team.post(self.path,json=dict(action="draft",lang=lang,questions=q,
+            answer=answer,source="Fixture",url="https://example.org/reference")).json()["id"]
+
+    def test_languages(self):
+        guest = self.client(False)
+        for lang,q,answer in [
+            ("ctd","Tedim pau code bang hiam?","CTD hi."),
+            ("my","တီးတိန်ဘာသာစကားရဲ့ ကုဒ်က ဘာလဲ","CTD ဖြစ်ပါတယ်။"),
+            ("en","What is the Tedim language code?","The code is CTD.")]:
+            with self.subTest(language=lang):
+                uid = self.draft(lang,q,answer)
+                def ask():
+                    return guest.post("/api/culture",json=dict(question=q,lang=lang)).json()
+                self.assertEqual(ask(),knowledge.unknown(lang))
+                change = dict(action="approve",id=uid)
+                self.assertIn(guest.post(self.path,json=change).status_code,(401,403))
+                self.assertEqual(self.team.post(self.path,json=change).status_code,200)
+                result = ask()
+                self.assertEqual(result["answer"],answer)
+                self.assertEqual(result["sources"],[["Fixture","https://example.org/reference"]])
+                self.assertTrue(guest.post("/api/culture/report",json={"id":uid}).is_success)
+                rows = self.team.get(self.path).json()["entries"]
+                self.assertEqual(next(r for r in rows if r["id"]==uid)["reports"],1)
+                self.team.post(self.path,json=dict(action="archive",id=uid))
+                self.assertEqual(ask(),knowledge.unknown(lang))
+
+    def test_selection(self):
+        guest = self.client(False)
+        uid = self.draft("en","What is Khuado Pawi","Reviewed text")
+        self.team.post(self.path,json=dict(action="approve",id=uid))
+        def ask(cloud=False):
+            return guest.post("/api/culture",json=dict(question="What is Khuado Pawi please",cloud=cloud)).json()
+        with patch.dict(os.environ,ASK_ZOMI_RELAY="1"), patch.object(culture,"remote",return_value=str(uid)) as remote:
+            with patch.object(culture,"local",return_value="invented text"):
+                self.assertEqual(ask(),knowledge.unknown("en"))
+            with patch.object(culture,"local",return_value=None):
+                self.assertEqual(ask(),knowledge.unknown("en"))
+                remote.assert_not_called()
+                self.assertEqual(ask(True)["answer"],"Reviewed text")
+            with patch.object(culture,"local",return_value=str(uid)):
+                self.assertEqual(ask()["answer"],"Reviewed text")
+
+    def test_bad_source(self):
+        response = self.team.post(self.path,json=dict(action="draft",lang="en",questions="Example",
+            answer="Test",source="Fixture",url="javascript:alert(1)"))
+        self.assertEqual(response.status_code,400)
+
+    def test_dictionary_report(self):
+        guest = self.client(False)
+        data = guest.post("/api/culture",json={"question":"dinner in Tedim"}).json()
+        self.assertTrue(data["sources"])
+        self.assertTrue(guest.post("/api/culture/report",json={"words":data["words"]}).is_success)
+        first = self.team.get("/api/team/chat/words").json()["words"][0]
+        self.assertEqual(first["reports"],1)
 
     def test_limits(self):
         c=self.client(False)

@@ -27,6 +27,7 @@ from starlette.concurrency import run_in_threadpool
 import accounts
 import staff
 import lexicon
+import knowledge
 import retention
 import certificates
 import certificate_pdf
@@ -127,6 +128,7 @@ def boot():
         c.execute("DROP INDEX IF EXISTS word_once")
         staff.migrate(c)
         lexicon.initialize(c)
+        knowledge.initialize(c)
         retention.initialize(c)
         c.execute("DELETE FROM sessions")
         c.execute("DELETE FROM volunteer_sessions WHERE expires<=?",(now(),))
@@ -517,7 +519,7 @@ def chat_words(req: Request, q: str = ""):
         term = lexicon.normalize(q[:120])
         rows = c.execute("""SELECT w.* FROM guide_words w WHERE ?='' OR EXISTS
             (SELECT 1 FROM guide_terms t WHERE t.entry=w.id AND instr(t.term,?)>0)
-            ORDER BY id DESC LIMIT 101""",(term,term)).fetchall()
+            ORDER BY w.reports DESC,w.id DESC LIMIT 101""",(term,term)).fetchall()
         return {"words":[dict(r) for r in rows[:100]], "more":len(rows)>100}
 
 
@@ -534,26 +536,81 @@ async def save_chat_word(req: Request):
 
 @app.post("/api/culture")
 async def culture_question(req: Request):
-    import culture
     if not chat_status()["enabled"]:
         fail("chatDisabled",403)
     if not allow(req, "culture", 12):
         fail("rate", 429)
     data = await fields(req, 8192)
-    q, lang, previous = (data.get("question"), data.get("lang","en"), data.get("previous",""))
-    if not isinstance(q,str) or not 1 <= len(q.strip()) <= 320 or lang not in ("en","my"):
-        fail("input")
-    if not isinstance(previous,str) or previous not in culture.TOPICS:
-        previous = ""
-    history = data.get("history")
-    if history is not None and (not isinstance(history,list) or len(history)!=2 or
-            not all(isinstance(x,str) and len(x)<=800 for x in history)):
+    q, lang = data.get("question"), data.get("lang","en")
+    if not isinstance(q,str) or not 1 <= len(q.strip()) <= 320 or lang not in ("en","my","ctd"):
         fail("input")
     with db() as c:
         hit = lexicon.lookup(c,q,lang)
-    if hit:
-        return hit
-    return await culture.answer(q.strip(),lang,previous,cloud=data.get("cloud") is True,history=history)
+        if hit:
+            return hit
+        rows = knowledge.approved(c,lang)
+    uid = await knowledge.retrieve(rows,q.strip(),data.get("cloud") is True)
+    with db() as c:
+        row = c.execute("SELECT * FROM knowledge WHERE id=? AND state='live' AND lang=?",(uid,lang)).fetchone()
+        if row:
+            return dict(engine="verified",topic="knowledge",answer=row["answer"],entry=uid,
+                        sources=[[row["source"],row["url"]]])
+    return knowledge.unknown(lang)
+
+
+@app.get("/api/culture/word/{uid}")
+def cited_word(uid: int):
+    if not chat_status()["enabled"] or not 0 < uid < 2**63:
+        fail("input")
+    with db() as c:
+        row = c.execute("SELECT id,tedim,en,my,version FROM guide_words WHERE id=?",(uid,)).fetchone()
+        if not row:
+            fail("input",404)
+        return dict(row)
+
+
+@app.post("/api/culture/report")
+async def report_answer(req: Request):
+    if not chat_status()["enabled"]:
+        fail("chatDisabled",403)
+    if not allow(req,"answer-report",5,300):
+        fail("rate",429)
+    data = await fields(req)
+    if "words" in data:
+        words = data["words"]
+        if not isinstance(words,list) or not 1 <= len(words) <= 4:
+            fail("input")
+        with db(True) as c:
+            seen = set()
+            for pair in words:
+                if not isinstance(pair,list) or len(pair)!=2 or not all(type(n) is int and 0<n<2**63 for n in pair):
+                    fail("input")
+                if pair[0] in seen or not c.execute(
+                        "UPDATE guide_words SET reports=reports+1 WHERE id=? AND version=?",pair).rowcount:
+                    fail("input")
+                seen.add(pair[0])
+        return {"ok":True}
+    uid = data.get("id")
+    if type(uid) is not int or not 0 < uid < 2**63:
+        fail("input")
+    with db(True) as c:
+        if not c.execute("UPDATE knowledge SET reports=reports+1 WHERE id=? AND state='live'",(uid,)).rowcount:
+            fail("input")
+    return {"ok":True}
+
+
+@app.api_route("/api/team/chat/knowledge",methods=["GET","POST"])
+async def manage_knowledge(req: Request):
+    writing = req.method == "POST"
+    data = await fields(req,12000) if writing else None
+    with db(writing) as c:
+        user = actor(c,req,"chat")
+        if not writing:
+            return {"entries":[dict(r) for r in c.execute(
+                "SELECT * FROM knowledge WHERE state!='archived' ORDER BY reports DESC,id DESC")]}
+        uid = knowledge.change(c,data)
+        staff.log(c,user,"words","Knowledge "+data["action"],str(uid))
+        return {"id":uid}
 
 
 def cookie(res, name, secret, age=365*86400):

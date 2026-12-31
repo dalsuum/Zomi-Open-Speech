@@ -10,7 +10,7 @@ const messages={login:"Check your sign-in details and try again.",admin:"Your ro
 let revealPrompt=null;
 function can(permission){return model?.permissions?.includes(permission)}
 function loginForm(){
- $("chatSecret").value="";clearWord();$("dictRows").replaceChildren();resetStaffUI();delete document.body.dataset.member;
+ $("chatSecret").value="";clearWord();$("kbForm").reset();$("kbRows").replaceChildren();$("dictRows").replaceChildren();resetStaffUI();delete document.body.dataset.member;
  closeModal();
  $("hear").pause();$("hear").removeAttribute("src");$("hear").load();$("password").value="";
  $("panel").hidden=$("logout").hidden=true;$("login").hidden=$("back").hidden=false;
@@ -279,6 +279,7 @@ async function loadChatSettings(){
  $("chatNotice").textContent="";$("chatToggle").disabled=true;
  $("chatKeyStatus").textContent="Checking…";$("chatRemove").hidden=true;
  showChatSwitch((await api("culture/status")).enabled);
+ await loadKnowledge();
  await findWords();
  $("routerModel").value="";
  $("modelStatus").textContent="Checking model…";
@@ -323,7 +324,7 @@ async function findWords(){
  $("dictCount").textContent=data.more?"First 100 results. Narrow your search.":data.words.length+" entries";
  for(const entry of data.words){
    const row=document.createElement("div"),label=document.createElement("span"),edit=document.createElement("button");
-   row.className="spread listrow";label.textContent=[entry.tedim,entry.en,entry.my].filter(Boolean).join(" · ");
+   row.className="spread listrow";label.textContent=(entry.reports?entry.reports+" reports · ":"")+[entry.tedim,entry.en,entry.my].filter(Boolean).join(" · ");
    edit.type="button";edit.textContent="Edit";edit.className="line small";
    edit.onclick=()=>{
      editingWord={id:entry.id,version:entry.version};
@@ -367,3 +368,51 @@ function saveRouterModel(model){
 }
 $("modelForm").onsubmit=e=>{e.preventDefault();saveRouterModel($("routerModel").value.trim())};
 $("modelFree").onclick=()=>saveRouterModel("openrouter/free");
+
+messages.duplicateQuestion="Archive the existing answer for this question before approving.";
+const knowledgePath="team/chat/knowledge";
+$("kbForm").onsubmit=e=>{
+ e.preventDefault();
+ work(async()=>{
+   await api(knowledgePath,{...Object.fromEntries(new FormData($("kbForm"))),action:"draft"});
+   $("kbForm").reset();
+   await loadKnowledge();
+   $("kbSummary").parentElement.open=true;
+ });
+};
+async function loadKnowledge(){
+ const {entries}=await api(knowledgePath);
+ const list=$("kbRows");
+ list.replaceChildren();
+ $("kbSummary").textContent="Review "+entries.length+" answers · "+entries.reduce((n,r)=>n+r.reports,0)+" reports";
+ for(const r of entries){
+   const card=document.createElement("article");
+   card.className="block";
+   function add(tag,text){
+     const n=document.createElement(tag);n.textContent=text;card.append(n);return n;
+   }
+   add("strong",r.lang+" · "+r.state+" · "+r.reports+" reports");
+   add("p",r.questions);add("p",r.answer);
+   const link=add("a",r.source);link.href=r.url;link.target="_blank";link.rel="noopener noreferrer";
+   add("hr","");
+   function button(label,fn){
+     const b=add("button",label);b.type="button";b.className="line small";b.onclick=fn;
+   }
+   button("Copy to form",()=>{
+     const f=$("kbForm");
+     for(const key of ["lang","questions","answer","source","url"])f.elements.namedItem(key).value=r[key];
+     f.elements.namedItem("questions").focus();
+   });
+   function action(label,name){
+     button(label,()=>work(async()=>{
+       if(!confirm(label+" — "+r.questions+"?"))return;
+       await api(knowledgePath,{action:name,id:r.id,reports:r.reports});
+       await loadKnowledge();
+     }));
+   }
+   if(r.state==="draft")action("Approve and publish","approve");
+   if(r.reports)action("Resolve reports","resolve");
+   action("Archive","archive");
+   list.append(card);
+ }
+}

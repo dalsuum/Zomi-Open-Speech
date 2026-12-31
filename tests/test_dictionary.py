@@ -14,7 +14,7 @@ class Dictionary(unittest.TestCase):
         return self.a.post("/api/culture",json={"question":q,"lang":lang,"cloud":True}).json()
 
     def test_translation(self):
-        with patch("culture.answer") as ai:
+        with patch("culture.local") as ai:
             for q in ("how to say dinner in teddim?", "ညစာကို တီးတိန်လို ဘယ်လိုပြောလဲ", "What does nitak an mean?"):
                 r = self.ask(q)
                 self.assertEqual(r["engine"],"dictionary")
@@ -23,9 +23,9 @@ class Dictionary(unittest.TestCase):
             self.assertIn("Tui",self.ask("translate water into Zomi")["answer"])
             self.assertIn("Laibu",self.ask("စာအုပ်ကို တီးတိန်လို ဘယ်လိုပြောလဲ","my")["answer"])
             ai.assert_not_called()
-            ai.return_value = {"engine":"ollama"}
             for q in ("how to say dinner in French?", "how to say dinner is ready in Tedim?", "Tell me about Tedim"):
-                self.assertEqual(self.ask(q)["engine"],"ollama")
+                self.assertEqual(self.ask(q)["topic"],"unknown")
+            ai.assert_not_called()
 
     def test_editor(self):
         data={"en":"sample word","tedim":"test value"}

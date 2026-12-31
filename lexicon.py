@@ -131,7 +131,7 @@ def change(c,data):
         raise HTTPException(400,"input")
     if uid is None:
         uid = c.execute("INSERT INTO guide_words(en,my,tedim,source) VALUES(?,?,?,'team')",fields).lastrowid
-    elif not c.execute("UPDATE guide_words SET en=?,my=?,tedim=?,source='team',version=version+1 WHERE id=? AND version=?",
+    elif not c.execute("UPDATE guide_words SET en=?,my=?,tedim=?,source='team',reports=0,version=version+1 WHERE id=? AND version=?",
                        (*fields,uid,version)).rowcount:
         raise HTTPException(409,"wordChanged")
     index(c,uid,fields)
@@ -167,7 +167,7 @@ def lookup(c,q,lang):
     for row in rows:
         gloss = [row["my"],row["en"]] if lang=="my" else [row["en"],row["my"]]
         lines.append(row["tedim"]+" — "+" · ".join(v for v in gloss if v))
-        source = SOURCES.get(row["source"])
+        source = SOURCES.get(row["source"]) or ("Team dictionary #"+str(row["id"]), "/api/culture/word/"+str(row["id"]))
         if source and source not in links:
             links.append(source)
-    return {"topic":"dictionary","engine":"dictionary","answer":"\n".join(lines),"sources":links}
+    return {"words":[[r["id"],r["version"]] for r in rows],"topic":"dictionary","engine":"dictionary","answer":"\n".join(lines),"sources":links}
